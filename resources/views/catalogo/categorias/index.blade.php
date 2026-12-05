@@ -5,8 +5,9 @@
             <nav class="catalog-breadcrumb" aria-label="Ruta de navegación"><a href="{{ route('catalogo.productos.index') }}">Catálogo</a><span aria-hidden="true">/</span><span>Categorías</span></nav>
             <header class="catalog-heading">
                 <div><p class="catalog-eyebrow">ADMINISTRACIÓN DEL CATÁLOGO</p><h1>Categorías</h1><p>Organiza los productos y administra la disponibilidad de sus categorías.</p></div>
-                <div class="catalog-heading-actions"><a class="catalog-button-secondary" href="{{ route('catalogo.productos.index') }}">Productos</a><a class="catalog-button" href="{{ route('catalogo.categorias.admin.create') }}">Nueva categoría</a></div>
+                <a class="catalog-button" href="{{ route('catalogo.categorias.admin.create') }}">Nueva categoría</a>
             </header>
+            <x-catalogo-nav active="categorias" />
             @include('inventario.avisos')
             <form method="GET" action="{{ route('catalogo.categorias.admin.index') }}" class="catalog-panel" role="search">
                 <div class="catalog-form-grid">
@@ -23,7 +24,7 @@
                         @forelse($categorias as $categoria)
                             <tr>
                                 <td><strong>{{ $categoria->nombre }}</strong></td><td>{{ \Illuminate\Support\Str::limit($categoria->descripcion ?? 'Sin descripción', 180) }}</td>
-                                <td><a class="catalog-link" href="{{ route('catalogo.productos.index', ['id_categoria' => $categoria->getKey()]) }}">{{ $categoria->productos_count }} productos</a></td>
+                                <td><a class="catalog-link" href="{{ route('catalogo.productos.index', ['id_categoria' => $categoria->getKey()]) }}">{{ $categoria->productos_count }} {{ $categoria->productos_count === 1 ? 'producto' : 'productos' }}</a></td>
                                 <td><span @class(['catalog-status', 'is-active' => $categoria->estado === 'ACTIVO', 'is-inactive' => $categoria->estado === 'INACTIVO'])>{{ $categoria->estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</span></td>
                                 <td><a class="catalog-link" href="{{ route('catalogo.categorias.admin.edit', $categoria) }}">Editar / cambiar estado</a>
                                     @if($categoria->productos_count > 0)

@@ -2,6 +2,17 @@
 
 Fecha de revisión: **2026-12-05**. Revisión de archivos, rutas fuente, caché de rutas, metadatos no sensibles de configuración y evidencias anteriores. **No se conectó a MariaDB 3306, no se enviaron peticiones HTTP a producción y no se ejecutó SQL.** No se repitieron pruebas de persistencia.
 
+## Etapa A: categorías
+
+La rama local `feature/catalogos-clientes` incorpora la navegación **Catálogo → Categorías**. Los listados de Productos y Categorías comparten el menú, con la sección actual marcada. El listado y el formulario indican correctamente cuándo hay un solo producto asociado.
+
+- **Pruebas acotadas:** 75 casos y 303 verificaciones aprobadas en SQLite en memoria, con cobertura de permisos, validación, duplicados, búsquedas, paginación y vínculos con productos.
+- **Navegador:** 11 comprobaciones aprobadas en Chromium, en escritorio (1440 × 960) y móvil (390 × 844), con sesión real de un administrador ficticio sobre un SQLite desechable. Se comprobó el recorrido de alta, búsqueda, edición, desactivación y reactivación. El formulario de productos ofrece la categoría cuando vuelve a estar activa.
+- **Permisos:** el visitante sin sesión se redirige al inicio de sesión, el vendedor recibe HTTP 403, la cuenta con empleado inactivo se rechaza y un POST sin CSRF recibe HTTP 419. La categoría vinculada conserva su producto y su protección contra eliminación.
+- **Integridad:** la base desechable pasó `integrity_check` y `foreign_key_check`. El producto ficticio conservó el mismo identificador y categoría. Los 45 archivos protegidos coinciden con sus SHA-256. Las capturas y el informe están en `output/`, fuera de Git.
+
+La caché generada en la revisión registra las seis rutas administrativas con `web`, `auth`, `active.account` y `administrator`. La caché activa de XAMPP sigue sin esas rutas. La activación en el entorno original requiere incorporar el cambio revisado y reconstruir exclusivamente esa caché con el procedimiento de respaldo y reversión descrito en `docs/RECUPERACION.md`. Una comprobación HTTP en esa instalación puede escribir sesiones. La evidencia actual usa una vista local acotada a Catálogo, sesiones de archivo y datos ficticios. Las pruebas de MariaDB 10.11.16 corresponden a la validación anterior.
+
 ## Conclusión operativa
 
 No está demostrado que el sistema solo tenga implementado el registro de proveedores. Productos, compras, recepción, inventario y ventas tienen rutas, controladores, servicios, vistas y pruebas. Sin embargo, tener código no garantiza que sus requisitos estén configurados en la instalación activa.
@@ -105,7 +116,7 @@ Estos escenarios pueden solaparse; no se presentan como un nuevo total de prueba
 
 ### P0. Asegurar continuidad en GitHub
 
-Base local preparada con `main`, etiqueta `v0.1.0-base`, exclusiones de datos privados y datos ficticios en el seeder inicial y su prueba. No se ejecutó el seeder ni se modificó producción. La etiqueta conserva el estado auditado, incluidos los pendientes funcionales de esta página. Falta autenticar el remoto, leer su historia y rama predeterminada, preparar una integración que conserve su historial y autorizar el primer push/PR. No se ha publicado en GitHub.
+La base `v0.1.0-base` está publicada en `main` del repositorio privado de GitHub. Los cambios de la Etapa A se preparan en la rama local `feature/catalogos-clientes` y se revisan antes de publicar o integrar.
 
 ### P1. Productos
 
@@ -120,7 +131,7 @@ Diseñar y autorizar un CRUD administrativo sobre `cliente` existente: nombre, a
 
 ### P3. Categorías
 
-El código y la persistencia ya están validados. Resolver la autorización de sesiones para pruebas web, respaldar caché/SHA/ACL, activar únicamente las seis rutas y comprobar navegación. Puede hacerse antes que P2 si se autoriza para desbloquear P1, sin alterar la prioridad de desarrollo de clientes. Ajustar el texto singular «1 productos» en una corrección posterior aprobada.
+La navegación, el texto de cantidad y los flujos web están verificados en la rama de la Etapa A. Para habilitar su uso en XAMPP queda pendiente incorporar el cambio aprobado y activar las seis rutas con respaldo de la caché. La comprobación web en producción requiere decidir cómo tratar las escrituras de sesión.
 
 ### P4. Formas farmacéuticas y medidas
 

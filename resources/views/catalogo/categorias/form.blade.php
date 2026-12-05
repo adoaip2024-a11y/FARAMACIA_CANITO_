@@ -18,7 +18,7 @@
                     <div class="catalog-field catalog-field-wide"><label for="descripcion">Descripción</label><textarea id="descripcion" name="descripcion" rows="4" maxlength="65535" @error('descripcion') aria-invalid="true" @enderror>{{ $valor('descripcion') }}</textarea></div>
                 </div></section>
                 @if($editar && $categoria->productos_count > 0)
-                    <section class="catalog-panel"><p>Esta categoría tiene {{ $categoria->productos_count }} productos asociados. Cambiar su estado no modifica ni desvincula esos productos. Una categoría inactiva sigue visible en su historial y deja de ofrecerse para nuevas asignaciones.</p></section>
+                    <section class="catalog-panel"><p>Esta categoría tiene {{ $categoria->productos_count }} {{ $categoria->productos_count === 1 ? 'producto asociado' : 'productos asociados' }}. Cambiar su estado no modifica ni desvincula esos productos. Una categoría inactiva sigue visible en su historial y deja de ofrecerse para nuevas asignaciones.</p></section>
                 @endif
                 <div class="catalog-form-footer"><p data-product-form-status role="status">Sin cambios pendientes</p><div><a class="catalog-button-secondary" href="{{ route('catalogo.categorias.admin.index') }}">Cancelar</a><button class="catalog-button" type="submit" data-product-submit>{{ $editar ? 'Guardar cambios' : 'Registrar categoría' }}</button></div></div>
             </form>
