@@ -1,0 +1,17 @@
+{
+    "status": "NOT_VERIFIED",
+    "writers_stopped": false,
+    "recovery_access_verified": false,
+    "profile_activated": false,
+    "stopped_processes": [],
+    "http_ports_must_be_closed": [8000],
+    "review_required": [
+        "Rutas HTTP normales y alternativas, enlaces directos a PHP, API y tareas externas",
+        "Detener de forma controlada el supervisor artisan serve y su hijo PHP en 8000; .htaccess no protege ese servidor",
+        "Trabajadores de colas de Farmacia, programador y tareas programadas Windows",
+        "Scripts CLI, importaciones, ETL e integraciones de Farmacia",
+        "Aplicaciones de las otras bases: sin credenciales root/globales compartidas durante la ventana",
+        "Acceso administrativo de recuperación probado sin cambiar contraseñas, estados ni privilegios",
+        "Perfil privado instalado y configuración sin caché; todas las instancias de la aplicación usan la cuenta dedicada"
+    ]
+}

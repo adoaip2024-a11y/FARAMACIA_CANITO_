@@ -1,0 +1,23 @@
+{
+    "database": "farmacia",
+    "backup_file": "D:/respaldos_canito/farmacia_antes_20261109_164129.sql",
+    "backup_sha256": "47c86abe3a376b7c528ee4031ce6a0712cd8e815f8dc3bf898fc8114faec4748",
+    "restored_database": "farmacia_verificacion_20261109_164129",
+    "restored_server": {
+        "host": "127.0.0.1",
+        "port": 3316,
+        "server_id": 3316,
+        "datadir": "D:/canito_mariadb_ensayo/data"
+    },
+    "restore_verified": false,
+    "writers_stopped": false,
+    "restore_report_file": "D:/canito_mariadb_ensayo/restore-verification.json",
+    "restore_report_sha256": "",
+    "verified_by": "",
+    "verified_at": "",
+    "protected_rows_sha256": {
+        "empleado": "",
+        "rol": "",
+        "usuario": ""
+    }
+}

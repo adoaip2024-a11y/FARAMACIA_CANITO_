@@ -1,0 +1,72 @@
+# Decisiones técnicas y reglas aprobadas
+
+Estado documental: 2026-12-05. Estas reglas describen el diseño existente; no autorizan operaciones sobre una base.
+
+## Estructura y autenticación
+
+- 28 clases conceptuales del negocio, 37 tablas físicas con las nueve auxiliares de Laravel. Esquema validado: 37 PK, 42 FK, 25 UNIQUE del negocio más dos de Laravel, y 118 CHECK. Historial validado: 41 migraciones.
+- `User` usa `usuario`, PK `id_usuario`, acceso por `login`, contraseña `password` con hash Laravel y sin timestamps. No crear un segundo modelo `Usuario`.
+- Usuario, empleado y rol deben estar ACTIVO; el administrador se reconoce mediante el rol aprobado, no por un ID arbitrario.
+- Normalización central de login: `User::normalizeLogin()`, minúsculas UTF-8 y recorte de espacios exteriores. No cambiarla solo en uno de los puntos de creación, modificación o autenticación.
+- `remember_token` se conserva físicamente por compatibilidad, pero el modelo no lo usa. No eliminarlo ni cambiar valores existentes por rutina.
+- Conservar las tres migraciones originales de Laravel y sus dos UNIQUE (`users.email`, `failed_jobs.uuid`). No utilizar la tabla auxiliar `users` para reemplazar `usuario`.
+
+## Producto y presentaciones
+
+- `FORMA_FARMACEUTICA` expresa forma farmacéutica; `UMEDIDA` expresa mg, g, mL, etc.; `UNIDAD_COMERCIAL` expresa caja, tira, tableta, frasco, ampolla, tubo o envase.
+- Concentración y contenido son textos que incluyen las magnitudes necesarias. Un solo `id_medida` no convierte ni representa automáticamente dos magnitudes diferentes.
+- El código de barras pertenece exclusivamente a `unidad_comercial`, es opcional y único. `producto.cod_barra` se retiró en la adecuación.
+- Cada producto se registra junto con exactamente una unidad base en una transacción. Se identifica mediante `es_unidad_base=1`; no se deduce por nombre ni por ser el único factor 1.
+- Varias presentaciones físicamente diferentes pueden tener factor 1: caja de una ampolla y ampolla individual. `producto_base_unico` es STORED y deriva de `CASE WHEN es_unidad_base = 1 THEN id_producto ELSE NULL END` para limitar las bases.
+- `cantidad_base = cantidad_comercial × factor_conversion_base`. El factor es un entero positivo. Para abrir: `unidades_destino = factor_origen / factor_destino`, con división exacta y cociente positivo.
+- Destino inmediato de fraccionamiento del mismo producto; prohibidos autociclos, ciclos y cadenas incompatibles. La unidad base no tiene destino de fraccionamiento.
+- Jarabes, gotas, cremas y pomadas se venden por envase completo. Pueden comprarse cajas de varios envases; el envase sigue siendo la unidad base. No se vende contenido por mL o por gotas.
+- No inferir ampolla a partir de «solución inyectable» ni deducir reglas mediante fragmentos de nombres. La política central versionada identifica entorno, producto y presentación explícitos y distingue ampolla, vial, frasco, tubo, etc.
+- `estado`, `habilitada_compra` y `habilitada_venta` son independientes. Las presentaciones adicionales nuevas comienzan INACTIVO y con ambas habilitaciones en cero. La base se crea ACTIVO con factor 1, sin habilitaciones comerciales ni precio.
+- La política necesita aprobación por entorno y los ID reales de ese entorno. No copiar IDs de pruebas a producción. No eludir el control para llenar los selectores de compras o ventas.
+
+## Historial y existencias
+
+- No eliminar productos o presentaciones históricas. No reinterpretar factores ni destinos ya utilizados; un cambio de embalaje requiere una nueva presentación.
+- No desactivar presentaciones con existencias positivas ni la unidad base de un producto activo.
+- Una presentación nueva inicializa existencias en cero para los lotes del producto; un lote nuevo inicializa la matriz de presentaciones. No cambiar saldos anteriores ni generar movimientos ficticios.
+- `existencia_presentacion` mantiene cantidades físicas no negativas por lote/presentación. Las FK compuestas incluyen el producto para impedir mezclas entre medicamentos.
+- Las cantidades base y existencias físicas deben cuadrar mediante sus factores. `cantidad_inicial` representa la entrada original del lote, no su saldo corriente; el inventario inicial puede combinar cajas, tiras y unidades sueltas.
+- Lote de compra: `id_detalle_compra` identifica el origen. Lote de inventario inicial: esa FK puede ser NULL y su origen se documenta mediante nota INVENTARIO_INICIAL. No crear compras ficticias ni permitir doble origen o doble contabilización.
+- `requiere_vencimiento` determina cuándo es obligatoria `fecha_vencimiento`. No vender lotes vencidos ni omitir fecha cuando el producto la requiere.
+
+## Compras
+
+- Proveedores pertenecen al módulo Compras, no al formulario de producto.
+- Primera versión: recepción completa en una sola operación; no se admiten recepciones parciales.
+- Cada detalle debe tener lotes del producto correcto. La suma de `lote.cantidad_inicial` equivale a cantidad comercial comprada por factor base.
+- Compra BORRADOR no mueve stock; confirmar exige todos los detalles y lotes, importes calculados en servidor y actualización de inventario en una transacción.
+- `SUM(detalle_compra.subtotal) = compra.monto_total`.
+- Documento del proveedor completo, incluida serie/prefijo/sucursal: UNIQUE `(id_proveedor, nro_documento)`.
+- No implementar pagos a proveedores ni crédito como si estuvieran aprobados.
+
+## Ventas, clientes y pagos
+
+- Vender solo productos y presentaciones activas, habilitadas para venta, clasificadas y con matriz completa y precio positivo.
+- Ventas usa FEFO: vence primero; desempate por recepción e `id_lote`. El servicio de inventario conserva operaciones FIFO explícitas; no cambiar ambos criterios indiscriminadamente.
+- Las salidas deben corresponder a producto, lote y presentación, con cantidades físicas disponibles. Nunca stock negativo.
+- Cabecera, detalles, asignaciones por lote, aperturas, movimiento principal, existencias y pagos se confirman en una transacción.
+- Una venta tiene un movimiento principal VENTA y puede tener varios movimientos APERTURA independientes; no imponer UNIQUE simple sobre `id_venta`.
+- Cada APERTURA elemental tiene exactamente dos líneas: salida del origen y entrada del destino, mismo lote/producto y conservación exacta de unidades base.
+- Movimientos: COMPRA/INGRESO positivos; VENTA/EGRESO negativos. `detalle_movimiento_presentacion.cantidad` es BIGINT con signo. Las existencias y cantidades base son BIGINT UNSIGNED.
+- `SUM(detalle_venta.subtotal) = venta.monto_total = SUM(detalle_pago.monto)`; dinero calculado en servidor, sin FLOAT.
+- Efectivo, QR o mixto. No pagos parciales, crédito, devoluciones ni notas de crédito en el alcance implementado. QR registra monto/referencia; no afirmar que exista conciliación bancaria automática.
+- Comprobante completo, incluida serie/prefijo cuando corresponda: UNIQUE de `venta.nro_comprobante`; conservarlo ante reintentos.
+- Se pueden seleccionar clientes registrados y resolver un único «Cliente no registrado». Esto no constituye un CRUD administrativo de clientes: sigue pendiente.
+
+## Categorías y catálogos pendientes
+
+- Categoría: nombre obligatorio, descripción opcional y estado ACTIVO/INACTIVO. Conservar asociaciones al desactivarla. Una categoría con productos no se elimina.
+- La tabla no tiene UNIQUE(nombre). El servicio serializa sus escritores con `GET_LOCK` y vuelve a comprobar duplicados dentro de la transacción. SQL externo que omita ese servicio puede omitir esta regla.
+- Las formas farmacéuticas y medidas solo disponen de consultas en esta versión; no inventar que existe un CRUD o campos de estado que sus tablas no tienen.
+
+## Seguridad operativa
+
+- No desactivar controles globales de un servidor compartido para facilitar pruebas. No trasladar automáticamente los controles I4 del laboratorio a XAMPP 3306.
+- DDL de MariaDB puede quedar parcialmente aplicado. Un rollback Laravel no garantiza revertir un ALTER/CREATE; detenerse y conservar evidencia ante fallos.
+- Un revert de Git no revierte migraciones ni datos. Código y base necesitan procedimientos de recuperación separados y previamente verificados.

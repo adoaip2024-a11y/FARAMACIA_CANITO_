@@ -1,0 +1,32 @@
+{
+    "status": "DEFINITION_ONLY_NOT_APPLIED",
+    "endpoint": "127.0.0.1:3306",
+    "database": "farmacia",
+    "executor": {
+        "user": "canito_adecuacion",
+        "host": "127.0.0.1",
+        "max_user_connections": 1,
+        "global_privileges": [],
+        "schema_privileges": ["SELECT", "INSERT", "UPDATE", "CREATE", "ALTER", "DROP"],
+        "grant_option": false,
+        "roles": [],
+        "proxies": []
+    },
+    "application": {
+        "user": "canito_app_farmacia",
+        "host": "127.0.0.1",
+        "normal_schema_privileges": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+        "maintenance_schema_privileges": ["SELECT"],
+        "global_privileges": [],
+        "grant_option": false,
+        "roles": [],
+        "proxies": []
+    },
+    "recovery": {
+        "existing_root_accounts_unchanged": true,
+        "global_read_only_unchanged": true,
+        "public_unchanged": true,
+        "unrelated_proxy_grants_unchanged": true,
+        "other_databases_unchanged": true
+    }
+}

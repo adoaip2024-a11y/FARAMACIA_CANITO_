@@ -1,0 +1,8 @@
+@php $valorLote=static fn(string $campo): mixed => is_scalar($valores[$campo] ?? null) ? $valores[$campo] : ''; $prefijo='detalles['.$indiceDetalle.'][lotes]['.$indiceLote.']'; @endphp
+<fieldset class="catalog-panel" data-reception-lot><legend>Lote recibido</legend><div class="catalog-form-grid">
+    <label class="catalog-field">Código de lote *<input name="{{ $prefijo }}[codigo_lote]" maxlength="255" required value="{{ $valorLote('codigo_lote') }}"></label>
+    <label class="catalog-field">Cantidad de {{ $detalle->unidadComercial->nombre }} *<input name="{{ $prefijo }}[cantidad]" type="text" inputmode="numeric" pattern="[1-9][0-9]*" required value="{{ $valorLote('cantidad') }}" data-reception-quantity></label>
+    <label class="catalog-field">Fecha de fabricación<input name="{{ $prefijo }}[fecha_fabricacion]" type="date" value="{{ $valorLote('fecha_fabricacion') }}"></label>
+    <label class="catalog-field">Fecha de vencimiento{{ $obligatorio ? ' *':'' }}<input name="{{ $prefijo }}[fecha_vencimiento]" type="date" @required($obligatorio) value="{{ $valorLote('fecha_vencimiento') }}"></label>
+    <label class="catalog-field">Ubicación *<select name="{{ $prefijo }}[id_posicion]" required><option value="">Selecciona una posición</option>@foreach($posiciones as $posicion)<option value="{{ $posicion->id_posicion }}" @selected((string)$valorLote('id_posicion')===(string)$posicion->id_posicion)>{{ $posicion->codigo }}{{ $posicion->descripcion ? ' · '.$posicion->descripcion : '' }}</option>@endforeach</select></label>
+</div><button class="catalog-back" type="button" data-reception-remove>Quitar lote</button></fieldset>

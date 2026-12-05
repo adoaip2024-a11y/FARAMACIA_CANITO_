@@ -1,0 +1,678 @@
+{
+  "format": 1,
+  "version": "10.11.16",
+  "source": "D:/xampp/mysql",
+  "plugin_dir": "lib/plugin",
+  "files": [
+    {
+      "path": "bin/aria_chk.exe",
+      "bytes": 5248000,
+      "sha256": "f7e721472d483bcceade7cc3477786b5eeb25564aa3ba908daf7b7a0c1e6cfb2"
+    },
+    {
+      "path": "bin/aria_dump_log.exe",
+      "bytes": 1091072,
+      "sha256": "aca193644e7b199868544a3710df2ba66908ed51426d57a8e2b8781ccc775fde"
+    },
+    {
+      "path": "bin/aria_ftdump.exe",
+      "bytes": 5016576,
+      "sha256": "e43769a1649259fca9e76ac94f4ddab9e31cc31d77865a66b62ca525c2ffb9e7"
+    },
+    {
+      "path": "bin/aria_pack.exe",
+      "bytes": 5078016,
+      "sha256": "68378cd7e92ea98c83484c9af9b5c3f02be31ea24919b121e3629948b0e1bdc5"
+    },
+    {
+      "path": "bin/aria_read_log.exe",
+      "bytes": 5215744,
+      "sha256": "a2443221c2f1d47b8ef27e1673de961482759eb274ec0369329fad68ce8bdc8b"
+    },
+    {
+      "path": "bin/concrt140.dll",
+      "bytes": 324208,
+      "sha256": "2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376"
+    },
+    {
+      "path": "bin/innochecksum.exe",
+      "bytes": 713728,
+      "sha256": "6bb948e1bf008e850adb146d9236369a9d828ad4a339e2c2b950f4e88e0c710b"
+    },
+    {
+      "path": "bin/mariabackup.exe",
+      "bytes": 18568192,
+      "sha256": "02102c6eb7f7a64be25be0fe57bd43ed6dd19fe119d82e2adc4968d86188710c"
+    },
+    {
+      "path": "bin/mariadb-admin.exe",
+      "bytes": 1008640,
+      "sha256": "2e798a4959811880015e957d74042bfbda466aa384a083355af8fdc5cf43e47c"
+    },
+    {
+      "path": "bin/mariadb-backup.exe",
+      "bytes": 18568192,
+      "sha256": "02102c6eb7f7a64be25be0fe57bd43ed6dd19fe119d82e2adc4968d86188710c"
+    },
+    {
+      "path": "bin/mariadb-binlog.exe",
+      "bytes": 4868608,
+      "sha256": "25105e1760a3100e5c02d551c7b32044b35b39fd73f07bfc3e39c0714d51a7fa"
+    },
+    {
+      "path": "bin/mariadb-check.exe",
+      "bytes": 4696064,
+      "sha256": "89a304daa06be47443fe35e134a963f0cff6170fbaa3909e8bf15fe2aaffe377"
+    },
+    {
+      "path": "bin/mariadb-conv.exe",
+      "bytes": 4386816,
+      "sha256": "2fd502bb42cafd4357a5d3a0028492d57a7484761d57d2f684a57b28307b14f9"
+    },
+    {
+      "path": "bin/mariadb-dump.exe",
+      "bytes": 4785152,
+      "sha256": "5589eaa043e45ee9f06adad450e4c890f501dd58a162ca0f3973ee2ca30e2d74"
+    },
+    {
+      "path": "bin/mariadb-import.exe",
+      "bytes": 4688384,
+      "sha256": "42aa93a23ef35f68dd618534d9cffcad970a7d09baed201900fc9fb03d058919"
+    },
+    {
+      "path": "bin/mariadb-install-db.exe",
+      "bytes": 3238400,
+      "sha256": "01eb1c661572a9a332c360118155a7a6581fcc4fc05e92a165b83cad7f71001a"
+    },
+    {
+      "path": "bin/mariadb-ldb.exe",
+      "bytes": 4608000,
+      "sha256": "ed5967bbe74406a9d3351ce87477c9351a4ada39a8b5a61cab293169356bd9bd"
+    },
+    {
+      "path": "bin/mariadb-plugin.exe",
+      "bytes": 698368,
+      "sha256": "cf659547ede24fa0b234e96c6307265a9ec90ec3dc3815b225ab271c9c338b8e"
+    },
+    {
+      "path": "bin/mariadb-show.exe",
+      "bytes": 991232,
+      "sha256": "951ee9ad36f7f1add62d3de6db7692e95600923cdca60b89bd466de7b308d4f9"
+    },
+    {
+      "path": "bin/mariadb-slap.exe",
+      "bytes": 1008640,
+      "sha256": "29c750624388ab317e76ba094b057326f46783895361ace3346d8d9c269928c4"
+    },
+    {
+      "path": "bin/mariadb-tzinfo-to-sql.exe",
+      "bytes": 713216,
+      "sha256": "6c7c978dfa964cfe2cc1562d949f0cadb7983e82e70924be0386917c457eee07"
+    },
+    {
+      "path": "bin/mariadb-upgrade-service.exe",
+      "bytes": 692736,
+      "sha256": "6d3a6f6096f375e1b74c1c328a7c752394d077038729d7e7a981ad435a495a16"
+    },
+    {
+      "path": "bin/mariadb-upgrade-wizard.exe",
+      "bytes": 2706432,
+      "sha256": "c6f0c8144392f8b33131512419bf6880657fcdba4ef60426d302018348599a20"
+    },
+    {
+      "path": "bin/mariadb-upgrade.exe",
+      "bytes": 1160704,
+      "sha256": "f6ed7bb271fe4085d945b0799dfc1eb083406e01641a3a020aed9003fe297de6"
+    },
+    {
+      "path": "bin/mariadb.exe",
+      "bytes": 4790784,
+      "sha256": "fab7bc62528775096324f493ac1e1ef82b59d1a7b365b36d2e2eaad1d07c40e9"
+    },
+    {
+      "path": "bin/mariadbd.exe",
+      "bytes": 13312,
+      "sha256": "0eb36804d9b4ee1f8ef42e20510d130f8ee73f078a331e218db7a2ebd3170032"
+    },
+    {
+      "path": "bin/mbstream.exe",
+      "bytes": 732672,
+      "sha256": "e16080d6b6cac0c55b4394b761e75b0fc09d72cadf85ed906e45117111657942"
+    },
+    {
+      "path": "bin/msvcp140.dll",
+      "bytes": 557728,
+      "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+    },
+    {
+      "path": "bin/msvcp140_1.dll",
+      "bytes": 35952,
+      "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d"
+    },
+    {
+      "path": "bin/msvcp140_2.dll",
+      "bytes": 280200,
+      "sha256": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9"
+    },
+    {
+      "path": "bin/msvcp140_atomic_wait.dll",
+      "bytes": 50304,
+      "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479"
+    },
+    {
+      "path": "bin/msvcp140_codecvt_ids.dll",
+      "bytes": 31872,
+      "sha256": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18"
+    },
+    {
+      "path": "bin/my_print_defaults.exe",
+      "bytes": 702976,
+      "sha256": "cdb53a0496775bc02d6b37722cdfe88dc70e0cddb7bfb22206293a55374ca162"
+    },
+    {
+      "path": "bin/myisam_ftdump.exe",
+      "bytes": 4566016,
+      "sha256": "3a2c9069f7298b8d764d664fbd151fc40280b351ca0a361e1fb425c570db2eb3"
+    },
+    {
+      "path": "bin/myisamchk.exe",
+      "bytes": 4722688,
+      "sha256": "58020a9b461386bffdae2f11071d4e55921a4f39e28fcf0db8c06ed30edb4df0"
+    },
+    {
+      "path": "bin/myisamlog.exe",
+      "bytes": 4582912,
+      "sha256": "8c07e816b97b979fc3c43489905d927fe9311b0f4e064448b879fc0ab3f7ff1d"
+    },
+    {
+      "path": "bin/myisampack.exe",
+      "bytes": 4582400,
+      "sha256": "e71896e251141d63d9c29b721ff7a75a8eb3613904cdfcc85bc648b934d36ad1"
+    },
+    {
+      "path": "bin/myrocks_hotbackup",
+      "bytes": 25833,
+      "sha256": "fe66a733e3692c06ca1a6e0c93ecc0e88507e7fe0201c326f850db6880e3034a"
+    },
+    {
+      "path": "bin/mysql.exe",
+      "bytes": 4790784,
+      "sha256": "fab7bc62528775096324f493ac1e1ef82b59d1a7b365b36d2e2eaad1d07c40e9"
+    },
+    {
+      "path": "bin/mysql_config.pl",
+      "bytes": 8733,
+      "sha256": "fac9bafcf26d8d7845208e71e715615ff20e193c7cae0d7681bd2318d3f7d402"
+    },
+    {
+      "path": "bin/mysql_convert_table_format.pl",
+      "bytes": 4388,
+      "sha256": "0d573e160a21773035aa964a4912024b9f4346ee360232724fcbee01a24cf48e"
+    },
+    {
+      "path": "bin/mysql_install_db.exe",
+      "bytes": 3238400,
+      "sha256": "01eb1c661572a9a332c360118155a7a6581fcc4fc05e92a165b83cad7f71001a"
+    },
+    {
+      "path": "bin/mysql_ldb.exe",
+      "bytes": 4608000,
+      "sha256": "ed5967bbe74406a9d3351ce87477c9351a4ada39a8b5a61cab293169356bd9bd"
+    },
+    {
+      "path": "bin/mysql_plugin.exe",
+      "bytes": 698368,
+      "sha256": "cf659547ede24fa0b234e96c6307265a9ec90ec3dc3815b225ab271c9c338b8e"
+    },
+    {
+      "path": "bin/mysql_tzinfo_to_sql.exe",
+      "bytes": 713216,
+      "sha256": "6c7c978dfa964cfe2cc1562d949f0cadb7983e82e70924be0386917c457eee07"
+    },
+    {
+      "path": "bin/mysql_upgrade.exe",
+      "bytes": 1160704,
+      "sha256": "f6ed7bb271fe4085d945b0799dfc1eb083406e01641a3a020aed9003fe297de6"
+    },
+    {
+      "path": "bin/mysql_upgrade_service.exe",
+      "bytes": 692736,
+      "sha256": "6d3a6f6096f375e1b74c1c328a7c752394d077038729d7e7a981ad435a495a16"
+    },
+    {
+      "path": "bin/mysql_upgrade_wizard.exe",
+      "bytes": 2706432,
+      "sha256": "c6f0c8144392f8b33131512419bf6880657fcdba4ef60426d302018348599a20"
+    },
+    {
+      "path": "bin/mysqladmin.exe",
+      "bytes": 1008640,
+      "sha256": "2e798a4959811880015e957d74042bfbda466aa384a083355af8fdc5cf43e47c"
+    },
+    {
+      "path": "bin/mysqlbinlog.exe",
+      "bytes": 4868608,
+      "sha256": "25105e1760a3100e5c02d551c7b32044b35b39fd73f07bfc3e39c0714d51a7fa"
+    },
+    {
+      "path": "bin/mysqlcheck.exe",
+      "bytes": 4696064,
+      "sha256": "89a304daa06be47443fe35e134a963f0cff6170fbaa3909e8bf15fe2aaffe377"
+    },
+    {
+      "path": "bin/mysqld.exe",
+      "bytes": 13312,
+      "sha256": "0eb36804d9b4ee1f8ef42e20510d130f8ee73f078a331e218db7a2ebd3170032"
+    },
+    {
+      "path": "bin/mysqld_multi.pl",
+      "bytes": 28714,
+      "sha256": "472e1dd2008d9bed3c42e10af8e1890ea28676ca51b5f1429140b1913f996efb"
+    },
+    {
+      "path": "bin/mysqldump.exe",
+      "bytes": 4785152,
+      "sha256": "5589eaa043e45ee9f06adad450e4c890f501dd58a162ca0f3973ee2ca30e2d74"
+    },
+    {
+      "path": "bin/mysqldumpslow.pl",
+      "bytes": 8478,
+      "sha256": "bd0a056a921713dbe46495ca1a1a1cae26e8d4e30c10cd4345889d77f228e01b"
+    },
+    {
+      "path": "bin/mysqlhotcopy.pl",
+      "bytes": 36539,
+      "sha256": "b14fbed8921c840526d2ff24ec9aa5e6f4f87289486cd8b3b95e3d87e3cf6e23"
+    },
+    {
+      "path": "bin/mysqlimport.exe",
+      "bytes": 4688384,
+      "sha256": "42aa93a23ef35f68dd618534d9cffcad970a7d09baed201900fc9fb03d058919"
+    },
+    {
+      "path": "bin/mysqlshow.exe",
+      "bytes": 991232,
+      "sha256": "951ee9ad36f7f1add62d3de6db7692e95600923cdca60b89bd466de7b308d4f9"
+    },
+    {
+      "path": "bin/mysqlslap.exe",
+      "bytes": 1008640,
+      "sha256": "29c750624388ab317e76ba094b057326f46783895361ace3346d8d9c269928c4"
+    },
+    {
+      "path": "bin/perror.exe",
+      "bytes": 830976,
+      "sha256": "95cd4b1f26cf9de7c9b494d1d0dbe79de8d4a25008e8f013b6b6c5f51ca54aa2"
+    },
+    {
+      "path": "bin/print_ddl_recovery_log.pl",
+      "bytes": 3709,
+      "sha256": "b18c346012aee79578792470730cae73838f314d2a9e68128be4b151a4ed84e9"
+    },
+    {
+      "path": "bin/replace.exe",
+      "bytes": 669184,
+      "sha256": "9e1c4d77c6181953c8d97ae375b578daa535f4c85cf886aad7bfc72a893e0140"
+    },
+    {
+      "path": "bin/server.dll",
+      "bytes": 20202496,
+      "sha256": "9d4daf17d88c6e58b8dad2d11c55052949eb53e1df7523fb10f77c977d6e9449"
+    },
+    {
+      "path": "bin/server.lib",
+      "bytes": 8816740,
+      "sha256": "2c664c60bb03af92539f8f99947fb2ab7c87ec7daf82413eb3472c3454eb376c"
+    },
+    {
+      "path": "bin/sst_dump.exe",
+      "bytes": 2222592,
+      "sha256": "ab492a7b84dc7228e55ee1f4bc76b064bb6192adeb5dfc86ffc69fa8b52fda00"
+    },
+    {
+      "path": "bin/vcruntime140.dll",
+      "bytes": 124544,
+      "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+    },
+    {
+      "path": "bin/vcruntime140_1.dll",
+      "bytes": 44320,
+      "sha256": "da5d3440dd53261bffec0f9163a46eb12e46b2a4e1bd72dd1b62c6bca9cca280"
+    },
+    {
+      "path": "share/JavaWrappers.jar",
+      "bytes": 19192,
+      "sha256": "4ed91391dabe7375d0737a4df250e0674718cfffa14a34da7cdd1f761962a30e"
+    },
+    {
+      "path": "share/JdbcInterface.jar",
+      "bytes": 7613,
+      "sha256": "a0fa8aa7661503a7188573c31d9082d91aa55c2d7746a11534e17b87a75ab9ed"
+    },
+    {
+      "path": "share/Mongo2.jar",
+      "bytes": 624130,
+      "sha256": "efae19135b32315c5dc969e5f89bb433be7132e21d747cc54a5a998a1a307927"
+    },
+    {
+      "path": "share/Mongo3.jar",
+      "bytes": 1706057,
+      "sha256": "b37b9976d6aeb7901f7142d5afc48d2f1d040862d8255e717a22efce03b8bbb5"
+    },
+    {
+      "path": "share/bulgarian/errmsg.sys",
+      "bytes": 78628,
+      "sha256": "af845abd1f34267019e34147bbc52073afba466cd0ddd83712ff2827e1d6cf42"
+    },
+    {
+      "path": "share/charsets/Index.xml",
+      "bytes": 23509,
+      "sha256": "83d5fb0c1d14b72ea2f4a95559fae05e5dc4c325c1d7a244752617923fbadc9a"
+    },
+    {
+      "path": "share/charsets/README",
+      "bytes": 1749,
+      "sha256": "0af62ce1ae651e980006f2e9d29bd2f24e1cd18c6a0b1914e9c437cc80e990ab"
+    },
+    {
+      "path": "share/charsets/armscii8.xml",
+      "bytes": 5526,
+      "sha256": "9e97d39dfa130dc298a23ba21c9ef08e922353effb3d2faa7b8312767e0f12c1"
+    },
+    {
+      "path": "share/charsets/ascii.xml",
+      "bytes": 5512,
+      "sha256": "0d9216d2c38a467e03e0485d3bb9607a554196f7294e41efd92bc8a11b4f29ff"
+    },
+    {
+      "path": "share/charsets/cp1250.xml",
+      "bytes": 8241,
+      "sha256": "65e7d6cf30ab286740dd00dadc6a218b9281316381b461d0a721cf229b742294"
+    },
+    {
+      "path": "share/charsets/cp1251.xml",
+      "bytes": 8365,
+      "sha256": "eda82c06317145d7be01578c34229f7762dffb2907890783fe0bf529664473fb"
+    },
+    {
+      "path": "share/charsets/cp1256.xml",
+      "bytes": 5569,
+      "sha256": "2913f93935de57910436eac59dcde0a0c6a5ceacb339d6635b0eee693836b502"
+    },
+    {
+      "path": "share/charsets/cp1257.xml",
+      "bytes": 8902,
+      "sha256": "82ba85d79760a31a480a63f6e3ff462f472c88cd832411356779c1fe265c8313"
+    },
+    {
+      "path": "share/charsets/cp850.xml",
+      "bytes": 5506,
+      "sha256": "233040414ec9a2b18b83e6bea6490d590275f5e5aefcd08065e22446a9788ef0"
+    },
+    {
+      "path": "share/charsets/cp852.xml",
+      "bytes": 5528,
+      "sha256": "a3598e99923c97273e1bbeb10479f5c45cfef47739b5f38c5029f1d911e1968a"
+    },
+    {
+      "path": "share/charsets/cp866.xml",
+      "bytes": 5613,
+      "sha256": "7ef9c770e934e93aec794a36714ab212776d047cc20e5bb086f29648f8611828"
+    },
+    {
+      "path": "share/charsets/dec8.xml",
+      "bytes": 6529,
+      "sha256": "d3f0fe6fb085ed76072f68b1caed7e821bf384840fbb8c94c4b58049f6bbdf22"
+    },
+    {
+      "path": "share/charsets/geostd8.xml",
+      "bytes": 5516,
+      "sha256": "2635d5a7f2dc7a0373cdd2dd4380799749c59bca44961744265bb9cbdc357a72"
+    },
+    {
+      "path": "share/charsets/greek.xml",
+      "bytes": 5728,
+      "sha256": "e5c1722ae64b2d9d2890103375386cb2bb63c235f589d9f73f24cfd23a5b4303"
+    },
+    {
+      "path": "share/charsets/hebrew.xml",
+      "bytes": 5517,
+      "sha256": "a260ddde747abf250b0b8d6422108b66617ae158e03f1b83e969f6e720648b61"
+    },
+    {
+      "path": "share/charsets/hp8.xml",
+      "bytes": 5502,
+      "sha256": "2feea2baca6c3cb0626b5935815fe950b06dfdc964f7885e4fb15ddf05d680bd"
+    },
+    {
+      "path": "share/charsets/keybcs2.xml",
+      "bytes": 5529,
+      "sha256": "69cadd4266cca445df33e6263dba1cc65baa66520a888bfdd69319b7a3c54d72"
+    },
+    {
+      "path": "share/charsets/koi8r.xml",
+      "bytes": 5510,
+      "sha256": "62e58dea0a82262ceca6d8b4e6fd0ce455837cc18ceec5dd25cf9733b5c06a78"
+    },
+    {
+      "path": "share/charsets/koi8u.xml",
+      "bytes": 6532,
+      "sha256": "89a3a22b8f4428412e2346ac12f9cd684651078b02183869cd3b676dd234eb1e"
+    },
+    {
+      "path": "share/charsets/latin1.xml",
+      "bytes": 9816,
+      "sha256": "14b7af906031f8dd4a548b8be8dcbd2085cb6c7fb4ee2ac8c357329705ee8e08"
+    },
+    {
+      "path": "share/charsets/latin2.xml",
+      "bytes": 7238,
+      "sha256": "5060721b44cbbf1a8d5e092b9f069ee837d7276feaf61e4aad68176450fabb1f"
+    },
+    {
+      "path": "share/charsets/latin5.xml",
+      "bytes": 5515,
+      "sha256": "0a2de75c2c4c78a8babd882b7c29e6e4329bcbb81a6b0bcd24c5c462384e597d"
+    },
+    {
+      "path": "share/charsets/latin7.xml",
+      "bytes": 7438,
+      "sha256": "805ddc77c26c1a947625bdac4107eb9ddaf2f6c4f2218f978f0e30d52852967c"
+    },
+    {
+      "path": "share/charsets/macce.xml",
+      "bytes": 8047,
+      "sha256": "b8ed085763a3e2a23e3b08df9724733035a4d87983ad733a7b299daa7ade805f"
+    },
+    {
+      "path": "share/charsets/macroman.xml",
+      "bytes": 8058,
+      "sha256": "ec449c54ebf9bd8f06bb09833993ff51e5dc29fe7d691963a697db5ff7232d36"
+    },
+    {
+      "path": "share/charsets/swe7.xml",
+      "bytes": 6530,
+      "sha256": "d26b3be163a2a5d0d54c07b28737c618e0aa4dba16972a3740d896849189f34d"
+    },
+    {
+      "path": "share/chinese/errmsg.sys",
+      "bytes": 66765,
+      "sha256": "47aba823742d8e6a28c9dba27036c20e6a9e20a929236f05b7b2d40cb23a3e5e"
+    },
+    {
+      "path": "share/czech/errmsg.sys",
+      "bytes": 79385,
+      "sha256": "87a78be5137e64f0bf64e431dc8fd18d2b689fdb8ad6b31e583f6710867ef11c"
+    },
+    {
+      "path": "share/danish/errmsg.sys",
+      "bytes": 79351,
+      "sha256": "40a291cf48dfba037ab74ac6c5bd603db3f5d9e373ace1f4f398c22bf0add385"
+    },
+    {
+      "path": "share/dutch/errmsg.sys",
+      "bytes": 80325,
+      "sha256": "e2d723a30fbcb6c8d0437124fdb73a15cc5738441be3c33822e3b31da9764fbe"
+    },
+    {
+      "path": "share/english/errmsg.sys",
+      "bytes": 78340,
+      "sha256": "c2d50cf3c2236efce9f252484e931b7dfbedbe18cbfb15b17bf68237bf0439e4"
+    },
+    {
+      "path": "share/errmsg-utf8.txt",
+      "bytes": 830384,
+      "sha256": "4fd00019fc526449130243a6f1e50074e16d6bb0b436f0b750487d3d6e6d7e24"
+    },
+    {
+      "path": "share/estonian/errmsg.sys",
+      "bytes": 78872,
+      "sha256": "aabb37855dcfaf78222fffcbb277da240ea7cbe0be76a418c54df6993f4fb5da"
+    },
+    {
+      "path": "share/fill_help_tables.sql",
+      "bytes": 2134791,
+      "sha256": "e593e11cddf33465e9d4108cbd0feef66b471cf5e5b7fa7007d7d3c887ef6f3b"
+    },
+    {
+      "path": "share/french/errmsg.sys",
+      "bytes": 80005,
+      "sha256": "ca11260fdd45c31b6179da995bbf695e4e555f1b0e843162ab8e55e3a34a8bcd"
+    },
+    {
+      "path": "share/georgian/errmsg.sys",
+      "bytes": 143947,
+      "sha256": "2687d38a4fe5f5f6f0b4a93062dee3bb6d0d9106fe61b82c72808178f03659e9"
+    },
+    {
+      "path": "share/german/errmsg.sys",
+      "bytes": 85978,
+      "sha256": "49eea4c8e9a845298b43ee0c63de961b58121f73262a2dc7d7158445f82ec508"
+    },
+    {
+      "path": "share/greek/errmsg.sys",
+      "bytes": 85151,
+      "sha256": "bf45302fcf6abf0ec7eed80be243606f86255eb98331d87080c1c85cc7a07d66"
+    },
+    {
+      "path": "share/hindi/errmsg.sys",
+      "bytes": 89830,
+      "sha256": "3ee8e32c093f3d5f027733a86d4c39478bdd12b0f57471503f49cacc8619b43a"
+    },
+    {
+      "path": "share/hungarian/errmsg.sys",
+      "bytes": 79225,
+      "sha256": "f10b2871a0b58d035becb60016d2fb36d69adbdb011eb6b8020cbdf305d44549"
+    },
+    {
+      "path": "share/italian/errmsg.sys",
+      "bytes": 80352,
+      "sha256": "3f413f93ef01004c52bf728de615a44649e5b56f472d1e18dd3c6b55f36887c7"
+    },
+    {
+      "path": "share/japanese/errmsg.sys",
+      "bytes": 85490,
+      "sha256": "b9775d8d2c648edc6e23ccf08987bda88cf37a9679bbfa339b88e9d33f288b29"
+    },
+    {
+      "path": "share/korean/errmsg.sys",
+      "bytes": 81399,
+      "sha256": "4ddee734c9c6f6283150a0b35409118b5910ea334f7cb2f35b11189fc5483aae"
+    },
+    {
+      "path": "share/maria_add_gis_sp.sql",
+      "bytes": 1742,
+      "sha256": "e20a880ce27f8488c7f16f268699e0b58819e905b7482749b34fcff817b6877d"
+    },
+    {
+      "path": "share/maria_add_gis_sp_bootstrap.sql",
+      "bytes": 1720,
+      "sha256": "cf605021153e3e36c1d14c4dc3b18b3ee25764f4dc79f3d01962fd6717d1d6b7"
+    },
+    {
+      "path": "share/mysql_performance_tables.sql",
+      "bytes": 1958,
+      "sha256": "23070818d330f1431961dda250ccb3e9485c8928bd3cb2617b703a34ae741bb4"
+    },
+    {
+      "path": "share/mysql_sys_schema.sql",
+      "bytes": 633231,
+      "sha256": "7845b1d59e0ab7fc402d4b37d03c3247358c112c30db4a6fa6e3a60911313bb9"
+    },
+    {
+      "path": "share/mysql_system_tables.sql",
+      "bytes": 30576,
+      "sha256": "0c7950da4c39ba231133b3c43e80261372739848f35bb153280d6e6bb773028a"
+    },
+    {
+      "path": "share/mysql_system_tables_data.sql",
+      "bytes": 3327,
+      "sha256": "0336e17262309b1f3515bbfe1adf1cfeeb75214a3dc6ff7ef2292d64848609e8"
+    },
+    {
+      "path": "share/mysql_test_data_timezone.sql",
+      "bytes": 10413,
+      "sha256": "bcae78705c2d098effe1ee68c041c596aad5c2f951ee93a1f0c4e871255f18e9"
+    },
+    {
+      "path": "share/mysql_test_db.sql",
+      "bytes": 1775,
+      "sha256": "7258deef2b49ebe7d2b746f4869ddf78e83a28c1469756562df32d066999000e"
+    },
+    {
+      "path": "share/norwegian-ny/errmsg.sys",
+      "bytes": 78653,
+      "sha256": "d941b410b6578b1830712c1e92453377189ca0ad35f95288cd3ea4ff971fcafd"
+    },
+    {
+      "path": "share/norwegian/errmsg.sys",
+      "bytes": 78624,
+      "sha256": "7529e6155b20568b337fafdafdf11f0d6461d1c9c80f4aec7f2b304e587a7de4"
+    },
+    {
+      "path": "share/polish/errmsg.sys",
+      "bytes": 79257,
+      "sha256": "43ddfbed329155cdf3c403ed5404caeda2921ad2fd46b356c764d429f9a165fc"
+    },
+    {
+      "path": "share/portuguese/errmsg.sys",
+      "bytes": 81313,
+      "sha256": "fdab55cf00e60fc6d9affe5f72bb6652baa6368b43ab30b04a9c62a2df1e15a6"
+    },
+    {
+      "path": "share/romanian/errmsg.sys",
+      "bytes": 80048,
+      "sha256": "e61d35ab3e965eb89694ab0c9dd37e5fe340af90d8245efab67145aa8f4c3488"
+    },
+    {
+      "path": "share/russian/errmsg.sys",
+      "bytes": 93724,
+      "sha256": "0b86af7eebc778bc02aaad131a639ae96bd0f8ecea17bf3479d694ea0470c6af"
+    },
+    {
+      "path": "share/serbian/errmsg.sys",
+      "bytes": 80750,
+      "sha256": "11ca35a861c54464698c5bc3dee098cb9916c6675689343ca85bb173bcc9f989"
+    },
+    {
+      "path": "share/slovak/errmsg.sys",
+      "bytes": 79081,
+      "sha256": "e97abb1b398272cc3b3d342078a475fb67b1ef7ba23ab079cc4aeac4f4170a54"
+    },
+    {
+      "path": "share/spanish/errmsg.sys",
+      "bytes": 93397,
+      "sha256": "a8064f6b7ae5dc1266338c195f8701f10632b4a9bcd15c3a75946e5d00019a5d"
+    },
+    {
+      "path": "share/swedish/errmsg.sys",
+      "bytes": 79346,
+      "sha256": "bea4a7f917d7cb5f00bbeea7eaae0269d7cd3afd8e5e1a4acfe6d07c7b43ba1d"
+    },
+    {
+      "path": "share/ukrainian/errmsg.sys",
+      "bytes": 89093,
+      "sha256": "98448daa8495c3d40b9e598ccd0adf2e977ff2b69d83d249e56b755100158565"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+    "database": "farmacia",
+    "backup_file": "D:/respaldos_canito/produccion/REEMPLAZAR/farmacia.sql",
+    "backup_sha256": "REEMPLAZAR_SHA256",
+    "snapshot_file": "D:/respaldos_canito/produccion/REEMPLAZAR/snapshot.json",
+    "snapshot_sha256": "REEMPLAZAR_SHA256",
+    "restore_report_file": "D:/respaldos_canito/produccion/REEMPLAZAR/restauracion.json",
+    "restore_report_sha256": "REEMPLAZAR_SHA256",
+    "restored_database": "farmacia_recuperacion_YYYYMMDD_HHMMSS",
+    "restore_verified": false,
+    "writers_stopped": false,
+    "verified_by": "",
+    "verified_at": "",
+    "protected_rows_sha256": {"empleado": "", "rol": "", "usuario": ""}
+}

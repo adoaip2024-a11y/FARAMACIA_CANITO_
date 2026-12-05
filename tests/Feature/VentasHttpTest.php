@@ -1,0 +1,195 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Cliente;
+use App\Models\DetallePago;
+use App\Models\DetalleVenta;
+use App\Models\Empleado;
+use App\Models\Producto;
+use App\Models\Rol;
+use App\Models\TipoPago;
+use App\Models\UnidadComercial;
+use App\Models\User;
+use App\Models\Venta;
+use App\Services\ClienteVentaService;
+use App\Services\VentaConfirmacionService;
+use App\Services\VentaConsultaService;
+use App\Services\VentaPagoService;
+use Illuminate\Contracts\Foundation\MaintenanceMode;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\MySqlConnection;
+use Illuminate\Foundation\ArrayMaintenanceMode;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class VentasHttpTest extends TestCase
+{
+    private ?string $maintenanceHash;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->maintenanceHash = is_file(storage_path('framework/down')) ? hash_file('sha256', storage_path('framework/down')) : null;
+        $this->app->instance(MaintenanceMode::class, new ArrayMaintenanceMode);
+        config(['session.driver' => 'array', 'cache.default' => 'array']);
+        foreach (array_keys(config('database.connections')) as $name) {
+            DB::purge($name);
+            DB::extend($name, static fn (): MySqlConnection => new MySqlConnection(static fn () => throw new LogicException('PDO prohibido en HTTP offline.'), ':memory:', '', ['name' => $name]));
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->assertSame($this->maintenanceHash, is_file(storage_path('framework/down')) ? hash_file('sha256', storage_path('framework/down')) : null);
+        parent::tearDown();
+    }
+
+    public static function endpoints(): iterable
+    {
+        foreach ([['GET', '/ventas'], ['GET', '/ventas/nueva'], ['GET', '/ventas/presentaciones'], ['GET', '/ventas/clientes'], ['GET', '/ventas/10'], ['POST', '/ventas']] as $route) {
+            yield $route;
+        }
+    }
+
+    #[DataProvider('endpoints')]
+    public function test_sales_routes_require_authentication_and_administration(string $method, string $path): void
+    {
+        $this->json($method, $path)->assertUnauthorized();
+        $this->actingAs($this->account('Vendedor'))->json($method, $path)->assertForbidden();
+    }
+
+    public function test_sales_history_passes_filters_and_renders_client_and_total(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->once()->with(Mockery::on(static fn (array $f): bool => $f['estado'] === 'CONFIRMADA' && $f['hasta'] === '2026-11-28'), 1)
+            ->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
+        $this->actingAs($this->account())->get('/ventas?estado=CONFIRMADA&hasta=2026-11-28')->assertOk()->assertSee('Historial de ventas')->assertSee('CAN-PRUEBA')->assertSee('Cliente no registrado')->assertSee('7.7500');
+    }
+
+    public function test_sale_form_includes_client_cart_and_all_payment_modes_without_client_totals(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertSee('Cliente no registrado')
+            ->assertSee('Efectivo')->assertSee('Mixto: efectivo + QR')->assertSee('FEFO')->assertSee('name="_token"', false)
+            ->assertDontSee('name="monto_total"', false)->assertDontSee('name="precio_unitario"', false);
+    }
+
+    public function test_sale_detail_shows_payments_and_inventory_trace(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['venta' => $this->sale(), 'movimientos' => collect([(object) ['id_movimiento_presentacion' => 91, 'tipo' => 'VENTA', 'fecha' => '2026-11-28 12:00:00']])]);
+        $this->actingAs($this->account())->get('/ventas/10')->assertOk()->assertSee('Pagos registrados')->assertSee('7.7500')->assertSee('Asignación por lote')->assertSee('Movimientos de inventario');
+    }
+
+    public function test_product_and_client_search_are_read_only_json_routes(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('presentaciones')->with('Paracetamol')->andReturn([['id' => '2', 'precio_unitario' => '0.7500']]);
+        $this->mock(ClienteVentaService::class)->shouldReceive('buscar')->with('123')->andReturn([['id' => '9', 'nombre' => 'Ana', 'ci' => '123']]);
+        $this->actingAs($this->account())->getJson('/ventas/presentaciones?buscar=%20Paracetamol%20')->assertOk()->assertJsonPath('data.0.precio_unitario', '0.7500');
+        $this->getJson('/ventas/clientes?buscar=123')->assertOk()->assertJsonPath('data.0.nombre', 'Ana');
+    }
+
+    public function test_sale_confirmation_delegates_to_the_atomic_service(): void
+    {
+        $this->mock(VentaConfirmacionService::class)->shouldReceive('confirmar')->once()->with(Mockery::on(static fn (array $d): bool => $d['nro_comprobante'] === 'CAN-PRUEBA' && ! isset($d['monto_total'])), Mockery::type(User::class))->andReturn($this->sale());
+        $this->actingAs($this->account())->post('/ventas', $this->data())->assertRedirect(route('ventas.show', 10));
+    }
+
+    #[TestWith(['detalles', []])]
+    #[TestWith(['nro_comprobante', ' '])]
+    #[TestWith(['id_cliente', '-1'])]
+    #[TestWith(['detalles.0.cantidad', '0'])]
+    #[TestWith(['detalles.0.cantidad', '0.5'])]
+    #[TestWith(['detalles.0.cantidad', '9223372036854775808'])]
+    #[TestWith(['detalles.0.precio_esperado', '0'])]
+    #[TestWith(['detalles.0.precio_unitario', '0.01'])]
+    #[TestWith(['detalles.0.id_lote', 99])]
+    #[TestWith(['detalles.0.id_producto', 99])]
+    #[TestWith(['detalles.0.subtotal', '0.01'])]
+    #[TestWith(['monto_total', '0.01'])]
+    #[TestWith(['estado', 'CONFIRMADA'])]
+    #[TestWith(['id_usuario', 1])]
+    #[TestWith(['pagos', []])]
+    #[TestWith(['pagos.0.monto', '0'])]
+    #[TestWith(['pagos.0.monto', '-1'])]
+    #[TestWith(['pagos.0.monto', '1.00001'])]
+    #[TestWith(['pagos.0.medio', 'CREDITO'])]
+    #[TestWith(['pagos.0.id_tipo_pago', 999])]
+    public function test_invalid_inputs_and_forged_amounts_are_rejected(string $field, mixed $value): void
+    {
+        $data = $this->data();
+        data_set($data, $field, $value);
+        $this->mock(VentaConfirmacionService::class)->shouldNotReceive('confirmar');
+        $this->actingAs($this->account())->postJson('/ventas', $data)->assertUnprocessable();
+    }
+
+    #[TestWith(['/ventas?pagina=0'])]
+    #[TestWith(['/ventas?estado=PAGADA'])]
+    #[TestWith(['/ventas?desde=2026-11-28&hasta=2026-11-01'])]
+    public function test_invalid_history_filters_are_rejected(string $url): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldNotReceive('listar');
+        $this->actingAs($this->account())->getJson($url)->assertUnprocessable();
+    }
+
+    public function test_confirmation_requires_real_csrf(): void
+    {
+        $this->app->bind(PreventRequestForgery::class, fn (): PreventRequestForgery => new class($this->app, $this->app->make('encrypter')) extends PreventRequestForgery
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
+        $this->actingAs($this->account())->post('/ventas', $this->data())->assertStatus(419);
+    }
+
+    private function data(): array
+    {
+        return ['nro_comprobante' => ' CAN-PRUEBA ', 'id_cliente' => null, 'detalles' => [['id_unidad_comercial' => '2', 'cantidad' => '1', 'precio_esperado' => '7.7500']],
+            'pagos' => [['medio' => 'EFECTIVO', 'monto' => '7.7500', 'referencia_pago' => null]]];
+    }
+
+    private function types(): array
+    {
+        return ['EFECTIVO' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 37, 'nombre' => 'EFECTIVO', 'estado' => 'ACTIVO']),
+            'QR' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 99, 'nombre' => 'QR', 'estado' => 'ACTIVO'])];
+    }
+
+    private function sale(): Venta
+    {
+        $client = (new Cliente)->newFromBuilder(['id_cliente' => 9, 'nombre' => 'Cliente no registrado', 'apellido' => null, 'ci' => null]);
+        $product = (new Producto)->newFromBuilder(['id_producto' => 7, 'nombre' => 'Paracetamol', 'concentracion' => '500 mg']);
+        $unit = (new UnidadComercial)->newFromBuilder(['id_unidad_comercial' => 2, 'id_producto' => 7, 'nombre' => 'Blíster']);
+        $unit->setRelation('producto', $product);
+        $detail = (new DetalleVenta)->newFromBuilder(['id_detalle_venta' => 12, 'cantidad' => '1', 'precio_unitario' => '7.7500', 'subtotal' => '7.7500']);
+        $detail->setRelation('unidadComercial', $unit);
+        $detail->setRelation('asignacionesLote', new Collection);
+        $pay = (new DetallePago)->newFromBuilder(['monto' => '7.7500', 'referencia_pago' => null, 'fecha_pago' => '2026-11-28 12:00:00']);
+        $pay->setRelation('tipoPago', $this->types()['EFECTIVO']);
+        $sale = (new Venta)->newFromBuilder(['id_venta' => 10, 'fecha' => '2026-11-28', 'hora' => '08:00:00', 'nro_comprobante' => 'CAN-PRUEBA', 'estado' => 'CONFIRMADA', 'monto_total' => '7.7500', 'detalles_count' => 1]);
+        $sale->setRelation('cliente', $client);
+        $sale->setRelation('usuario', $this->account());
+        $sale->setRelation('detalles', new Collection([$detail]));
+        $sale->setRelation('pagos', new Collection([$pay]));
+
+        return $sale;
+    }
+
+    private function account(string $role = 'Administrador'): User
+    {
+        $user = Mockery::mock(User::class)->makePartial();
+        $user->setRawAttributes(['id_usuario' => 42, 'estado' => 'ACTIVO', 'id_empleado' => 11, 'id_rol' => 2], true);
+        $user->setRelation('empleado', (new Empleado)->newFromBuilder(['id_empleado' => 11, 'estado' => 'ACTIVO']));
+        $user->setRelation('rol', (new Rol)->newFromBuilder(['id_rol' => 2, 'nombre' => $role, 'estado' => 'ACTIVO']));
+        $user->shouldReceive('load')->with(['empleado', 'rol'])->andReturnSelf();
+
+        return $user;
+    }
+}

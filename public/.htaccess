@@ -1,0 +1,54 @@
+# Farmacia-only maintenance barrier; the marker is stored outside the web root.
+Require local
+
+ErrorDocument 503 "Farmacia Canito en mantenimiento."
+Header always set X-Canito-Maintenance "farmacia" "expr=-f 'D:/respaldos_canito/produccion/farmacia.closed'"
+RewriteEngine On
+RewriteCond D:/respaldos_canito/produccion/farmacia.closed -f
+RewriteRule ^ - [R=503,L]
+
+<IfModule php_module>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag html_errors Off
+    php_flag log_errors On
+    php_flag zend.exception_ignore_args On
+    php_value date.timezone America/La_Paz
+    php_value error_log "D:/respaldos_canito/produccion/activacion_fase10_20261204_091550_58e899e8/php-error.log"
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
+</IfModule>
+
+<FilesMatch "(?i)(^\.|\.(env|log|sql|bak|ini|cnf)$)">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>

@@ -1,0 +1,107 @@
+{
+  "prepared_at": "2026-11-16T18:23:13.583688-04:00",
+  "target": "127.0.0.1:3306/farmacia",
+  "prepared_files": [
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\app\\Support\\CanitoProduction.php",
+      "Hash": "0769AF2D4C2D0989B460F20DD873BB14832313CB305728F17B84B199662C4156"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\app\\Support\\CanitoProductionObserver.php",
+      "Hash": "CEF95017764BF78B54D213FB9EC7662C6A943F25EBC1FC854187819437F50B90"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\app\\Support\\CanitoProductionApplicationProfile.php",
+      "Hash": "AB2C5736706674163EBD41C12FC1A3C6820F9B857C36A73263086FB0A1DF6FA7"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\app\\Support\\CanitoSchemaAdequacy.php",
+      "Hash": "5F6570F290C2D425DE5187078B57F1BEDCA684A0F9359B2DE5635D2C20D31C1D"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\tests\\Unit\\CanitoProductionPolicyTest.php",
+      "Hash": "AD6463A39E512178E1FBFC1D44AE81E59A791BF0C7FDCEAAE80D5E8E930886A6"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\tests\\Feature\\CanitoProductionTest.php",
+      "Hash": "7D9351B36DE557AEFFC1DCE14EC081D1BDBEBA09889D835450009C0B793DF579"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito-recovery.ini",
+      "Hash": "688AA9BFEDB81E746CCDFB6048E70908C3B7ED8B85C9289B73ABCBFE3C784922"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_recovery_preparation.ps1",
+      "Hash": "5835B4DFB3987FCD30C15312B27B0910838905A7D71A032765AE10528D85FE61"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito-rehearsal-runtime.sha256.json",
+      "Hash": "E5938877D122DC1EACFF0423275621C468DDF6A75BA9F668803CF523A579DA81"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_access.audit.json",
+      "Hash": "75D39FEA66084186D188B05A1D4487A74770F47F709D144596D2AA5F71BAAE13"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_accounts.json",
+      "Hash": "705A13EFD40D6F216B4F155C279B8C78AF4E7CC165F9FA229B4D51A4024E277F"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_audit.md",
+      "Hash": "6C481A34081A686BD84C02BCD1957E8690A5E5556AA4F969EBF66DA6D724A038"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_baseline.audit.json",
+      "Hash": "39DEC94C26D98E5C73E5103D428C2AEB7440337C9B7638621AF013246CF156A3"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_bootstrap_hook.php",
+      "Hash": "0E8D685675EDDAE57B1753BCE27096D6AAB0BC8B77E0EABD128798DFBE4D56CA"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_evidence.example.json",
+      "Hash": "3DF2BF8A7E37E9D27E1ECACDD32A56AA53CC24715C0FA303FA7B281F2BB9CF5F"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_http_gate.conf",
+      "Hash": "6CF284E9848F9735DAB012B4FB496C1B9F1EBB9983D017F3982E3A0261F7F515"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_operations.ps1",
+      "Hash": "C99FF39C0795A5EA67638E168BFC22B4E7C13BB808C7FA9528EAF301081E7228"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_preparation.json",
+      "Hash": "AD9316D90F37BD2BAED1F1192D290DE0B035F35E322EBA7F2C2C9942C0A09109"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_protected.sha256.json",
+      "Hash": "AAF15F9967FACC900E5FE2F75DCA0A593EE1735FAC5EC620A65F83D8967D89D1"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_runbook.md",
+      "Hash": "2E8E36F511F048AFE6C15E8C089972C5E7D82B38412D1A1B408BF023E5D69E1D"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production_writers.example.json",
+      "Hash": "41FB6090E9FD1B53EC9ED911A09109E20600EB2DCEE126B4B713B64424FBFBAE"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_production.php",
+      "Hash": "423AD1D082F85521A11BF3C861D7803F42A50B1135F1CB3A7CD5DDFC2102EDE1"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\database\\canito_recovery_operations.ps1",
+      "Hash": "C6BF047DA243AEB52A4908A1D5259A57CA001028AB9A3E32162101B3242BAC8D"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\tests\\Feature\\CanitoRecoveryInitializationTest.php",
+      "Hash": "46C55051C5D0124C2DE1F07D81C984ED001E7F6E11B7CFE9CD4325F30BE7C0AC"
+    },
+    {
+      "Path": "D:\\xampp\\htdocs\\farmacia\\tests\\Feature\\CanitoCorrectionsTest.php",
+      "Hash": "B27D8424F33A3DE6E9864613F81832C40C77D75682164E98E68610907641C535"
+    }
+  ],
+  "previous_bundle_sha256": "e01b37867b85e3cc7e3b8f833a4adc9c6edbbbc253feb2838c4937c544473b64"
+}

@@ -1,0 +1,12 @@
+# Farmacia-only maintenance barrier and protection of the Laravel project root.
+Require local
+
+ErrorDocument 503 "Farmacia Canito en mantenimiento."
+Header always set X-Canito-Maintenance "farmacia" "expr=-f 'D:/respaldos_canito/produccion/farmacia.closed'"
+RewriteEngine On
+RewriteCond D:/respaldos_canito/produccion/farmacia.closed -f
+RewriteRule ^ - [R=503,L]
+
+Options -Indexes
+RewriteRule ^$ public/ [R=302,L]
+RewriteRule !^public(?:/|$) - [F,L]
