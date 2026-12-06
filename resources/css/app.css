@@ -1259,6 +1259,35 @@
     color: #87979e;
 }
 
+/* Campos de las líneas de compra y venta: la etiqueta envuelve al campo. */
+label.catalog-field {
+    display: block;
+    color: #334f59;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+label.catalog-field > input {
+    margin-top: 8px;
+    font-weight: 400;
+}
+
+fieldset.catalog-panel {
+    margin-top: 14px;
+}
+
+fieldset.catalog-panel > legend {
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+fieldset.catalog-panel .catalog-form-grid > p {
+    align-self: end;
+    font-size: 13px;
+    font-weight: 600;
+}
+
 .catalog-field-link {
     display: inline-block;
     margin-top: 8px;
@@ -1268,6 +1297,18 @@
 }
 
 .catalog-field-link:hover {
+    text-decoration: underline;
+}
+
+.catalog-location-lot {
+    display: block;
+    color: #294953;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.catalog-location-lot:hover {
+    color: #087e80;
     text-decoration: underline;
 }
 

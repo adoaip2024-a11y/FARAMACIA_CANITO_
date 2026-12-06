@@ -43,8 +43,6 @@ if (invalidField) {
     document.querySelector('[data-product-errors]')?.focus();
 }
 
-document.querySelectorAll('[data-product-form]').forEach(protectProductForm);
-
 import { initializePurchaseForm, initializeReceptionForm } from './compras.js';
 
 document.querySelectorAll('[data-purchase-form]').forEach(initializePurchaseForm);
@@ -54,3 +52,6 @@ import { initializeSaleForm, announceSavedClient } from './ventas.js';
 
 document.querySelectorAll('[data-sale-form]').forEach(initializeSaleForm);
 document.querySelectorAll('[data-client-saved]').forEach(announceSavedClient);
+
+// Después de cargar las líneas iniciales, para que la foto del formulario las incluya y no marque cambios inexistentes.
+document.querySelectorAll('[data-product-form]').forEach(protectProductForm);

@@ -45,6 +45,8 @@ class UbicacionAdministracionService
         return Estante::query()->withCount(['filas', 'posiciones'])->with([
             'filas' => static fn (HasMany $filas): HasMany => $filas->withCount('posiciones')->orderBy('codigo')->orderBy('id_fila'),
             'filas.posiciones' => static fn (HasMany $posiciones): HasMany => $posiciones->withCount('lotes')->orderBy('codigo')->orderBy('id_posicion'),
+            'filas.posiciones.lotes' => static fn (HasMany $lotes): HasMany => $lotes->where('cantidad_disponible', '>', 0)
+                ->with('producto:id_producto,nombre,concentracion')->orderBy('fecha_vencimiento')->orderBy('id_lote'),
         ])->findOrFail($id);
     }
 

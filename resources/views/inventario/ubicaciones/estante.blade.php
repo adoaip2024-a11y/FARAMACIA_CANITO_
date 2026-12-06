@@ -30,11 +30,11 @@
                         <p class="catalog-empty">Esta fila aún no tiene posiciones.</p>
                     @else
                         <div class="catalog-table-scroll" role="region" aria-label="Posiciones de la fila {{ $fila->codigo }}" tabindex="0">
-                            <table class="catalog-table"><thead><tr><th scope="col">Posición</th><th scope="col">Descripción</th><th scope="col">Lotes</th><th scope="col">Acciones</th></tr></thead><tbody>
+                            <table class="catalog-table"><thead><tr><th scope="col">Posición</th><th scope="col">Descripción</th><th scope="col">Lotes en existencia</th><th scope="col">Acciones</th></tr></thead><tbody>
                                 @foreach($fila->posiciones as $posicion)
                                     <tr>
                                         <td><strong>{{ $posicion->codigo }}</strong></td><td>{{ $posicion->descripcion ?? 'Sin descripción' }}</td>
-                                        <td>{{ $posicion->lotes_count }}</td>
+                                        <td>@forelse($posicion->lotes as $lote)<a class="catalog-location-lot" href="{{ route('inventario.lotes.show', ['producto' => $lote->id_producto, 'lote' => $lote]) }}"><strong>{{ $lote->producto?->nombre }}</strong> {{ $lote->producto?->concentracion }} · Lote {{ $lote->codigo_lote }}{{ $lote->fecha_vencimiento ? ' · vence '.$lote->fecha_vencimiento->format('d/m/Y') : '' }}</a>@empty<span class="catalog-secondary">{{ (int) $posicion->lotes_count > 0 ? 'Solo lotes agotados' : 'Vacía' }}</span>@endforelse</td>
                                         <td><a class="catalog-link" href="{{ route('inventario.ubicaciones.posiciones.edit', ['estante' => $estante, 'fila' => $fila, 'posicion' => $posicion]) }}">Editar</a>
                                             @if((int) $posicion->lotes_count > 0)
                                                 <span class="catalog-secondary">No se elimina: tiene lotes registrados.</span>

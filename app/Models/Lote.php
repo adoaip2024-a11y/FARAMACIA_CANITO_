@@ -20,6 +20,22 @@ class Lote extends Model
         return $this->belongsTo(Producto::class, 'id_producto', 'id_producto');
     }
 
+    /** @return BelongsTo<Posicion, $this> */
+    public function posicion(): BelongsTo
+    {
+        return $this->belongsTo(Posicion::class, 'id_posicion', 'id_posicion');
+    }
+
+    /** Ubicación física del lote: «Estante X · Fila Y · Posición Z». Carga posicion.fila.estante antes de llamarla en listados. */
+    public function ubicacion(): string
+    {
+        $posicion = $this->posicion;
+        $fila = $posicion?->fila;
+        $estante = $fila?->estante;
+
+        return $estante === null ? 'Sin ubicación registrada' : Posicion::etiqueta((string) $estante->codigo, (string) $fila->codigo, (string) $posicion->codigo);
+    }
+
     /** @return HasMany<ExistenciaPresentacion, $this> */
     public function existenciasPresentacion(): HasMany
     {

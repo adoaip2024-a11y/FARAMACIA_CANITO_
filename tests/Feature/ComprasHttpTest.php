@@ -5,6 +5,10 @@ namespace Tests\Feature;
 use App\Models\Compra;
 use App\Models\DetalleCompra;
 use App\Models\Empleado;
+use App\Models\Estante;
+use App\Models\Fila;
+use App\Models\Lote;
+use App\Models\Posicion;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\Rol;
@@ -21,8 +25,11 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Foundation\ArrayMaintenanceMode;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\DatabasePresenceVerifierInterface;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -59,6 +66,7 @@ class ComprasHttpTest extends TestCase
     {
         foreach ([['GET', '/compras'], ['GET', '/compras/nueva'], ['GET', '/compras/presentaciones'], ['POST', '/compras'],
             ['GET', '/compras/10'], ['GET', '/compras/10/recepcion'], ['POST', '/compras/10/recepcion'],
+            ['GET', '/compras/10/editar'], ['PATCH', '/compras/10'], ['DELETE', '/compras/10'],
             ['GET', '/compras/proveedores'], ['GET', '/compras/proveedores/nuevo'], ['POST', '/compras/proveedores'],
             ['GET', '/compras/proveedores/9'], ['GET', '/compras/proveedores/9/editar'], ['PATCH', '/compras/proveedores/9']] as $route) {
             yield $route;
@@ -119,6 +127,96 @@ class ComprasHttpTest extends TestCase
             ->assertSee('Estante E1 · Fila F1 · Posición A1 · Estante')->assertDontSee('No hay posiciones registradas');
     }
 
+    public function test_a_draft_offers_correction_and_deletion(): void
+    {
+        $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['compra' => $this->purchase(), 'movimiento' => null]);
+        $this->actingAs($this->account())->get('/compras/10')->assertOk()->assertSee('Recibir mercancía')
+            ->assertSee('<a class="catalog-button-secondary" href="'.route('compras.edit', 10).'">Editar compra</a>', false)
+            ->assertSee('Eliminar este borrador')->assertSee('action="'.route('compras.destroy', 10).'"', false)->assertSee('name="_method" value="DELETE"', false)
+            ->assertSee('el número A-001 queda libre para registrarlo de nuevo');
+    }
+
+    public function test_a_received_purchase_lists_lot_dates_and_location_without_draft_actions(): void
+    {
+        $compra = $this->purchase();
+        $compra->estado = 'CONFIRMADA';
+        $compra->detalles->first()->setRelation('lotes', new Collection([$this->lot()]));
+        $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')
+            ->andReturn(['compra' => $compra, 'movimiento' => (object) ['id_movimiento_presentacion' => 91, 'fecha' => '2026-11-28 12:00:00']]);
+
+        $this->actingAs($this->account())->get('/compras/10')->assertOk()
+            ->assertSeeInOrder(['<th>Fabricación</th>', '<th>Vencimiento</th>', '<th>Ubicación</th>', 'L-2026-01', 'Paracetamol', '15/01/2026', '31/01/2028', 'Estante A · Fila 2 · Posición 3', '300', '250'], false)
+            ->assertDontSee('Editar compra')->assertDontSee('Eliminar este borrador')->assertDontSee('Recibir mercancía');
+    }
+
+    public function test_the_edit_form_is_prefilled_with_the_draft(): void
+    {
+        $service = $this->mock(CompraConsultaService::class);
+        $service->shouldReceive('detalle')->with('10')->andReturn(['compra' => $this->purchase(), 'movimiento' => null]);
+        $service->shouldReceive('proveedores')->andReturn(new Collection([$this->supplier()]));
+        $service->shouldReceive('seleccionadas')->once()->with(['2'])
+            ->andReturn(['2' => ['id' => '2', 'nombre' => 'Paracetamol · 500 mg', 'presentacion' => 'Caja', 'factor' => '100', 'cod_barra' => null]]);
+
+        $this->actingAs($this->account())->get('/compras/10/editar')->assertOk()->assertSee('<h1>Editar compra</h1>', false)
+            ->assertSee('action="'.route('compras.update', 10).'"', false)->assertSee('name="_method" value="PATCH"', false)
+            ->assertSee('<option value="9" selected>', false)->assertSee('value="2026-11-28"', false)->assertSee('value="A-001"', false)
+            ->assertSee('"presentacion":"Caja","factor":"100","cod_barra":null},"cantidad":"3","costo_unitario":"13.7900"', false)
+            ->assertSee('Guardar cambios del borrador')->assertSee('<a class="catalog-button-secondary" href="'.route('compras.show', 10).'">Cancelar</a>', false);
+    }
+
+    public function test_a_received_purchase_is_not_opened_for_editing(): void
+    {
+        $compra = $this->purchase();
+        $compra->estado = 'CONFIRMADA';
+        $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['compra' => $compra, 'movimiento' => null]);
+        $this->actingAs($this->account())->get('/compras/10/editar')->assertRedirect(route('compras.show', 10))
+            ->assertSessionHasErrors(['compra' => 'Solo se puede editar una compra en BORRADOR.']);
+    }
+
+    public function test_corrections_and_deletion_use_the_registration_service(): void
+    {
+        $service = $this->mock(CompraRegistroService::class);
+        $service->shouldReceive('actualizar')->once()->with('10', Mockery::on(static fn (array $d): bool => $d['nro_documento'] === 'A-001' && ! isset($d['monto_total'])), Mockery::type(User::class))->andReturn($this->purchase());
+        $service->shouldReceive('eliminar')->once()->with('10', Mockery::type(User::class));
+
+        $this->actingAs($this->account())->patch('/compras/10', $this->purchaseData())->assertRedirect(route('compras.show', 10))
+            ->assertSessionHas('status', 'Compra actualizada. Sigue en BORRADOR hasta que confirmes la recepción.');
+        $this->delete('/compras/10')->assertRedirect(route('compras.index'))
+            ->assertSessionHas('status', 'Compra en borrador eliminada. Su número de documento quedó libre para registrarlo de nuevo.');
+    }
+
+    public function test_invalid_corrections_and_refused_deletions_return_to_the_purchase(): void
+    {
+        $service = $this->mock(CompraRegistroService::class);
+        $service->shouldNotReceive('actualizar');
+        $service->shouldReceive('eliminar')->once()->andThrow(ValidationException::withMessages(['compra' => 'Solo se puede eliminar una compra en BORRADOR. Esta compra está CONFIRMADA.']));
+        $data = $this->purchaseData();
+        $data['detalles'][0]['cantidad'] = '0';
+
+        $this->actingAs($this->account())->patchJson('/compras/10', $data)->assertUnprocessable()->assertJsonValidationErrors('detalles.0.cantidad');
+        $this->patchJson('/compras/10', ['estado' => 'CONFIRMADA'] + $this->purchaseData())->assertUnprocessable()->assertJsonValidationErrors('estado');
+        $this->from('/compras/10')->delete('/compras/10')->assertRedirect('/compras/10')
+            ->assertSessionHasErrors(['compra' => 'Solo se puede eliminar una compra en BORRADOR. Esta compra está CONFIRMADA.']);
+    }
+
+    /** Una instalación con la caché de rutas anterior no conoce la corrección de borradores hasta regenerarla. */
+    public function test_the_purchase_detail_renders_while_cached_routes_lack_draft_corrections(): void
+    {
+        $router = $this->app->make('router');
+        $cache = new RouteCollection;
+        foreach ($router->getRoutes() as $route) {
+            if (! in_array($route->getName(), ['compras.edit', 'compras.update', 'compras.destroy'], true)) {
+                $cache->add($route);
+            }
+        }
+        $router->setRoutes($cache);
+        $this->assertFalse(Route::has('compras.edit'));
+        $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['compra' => $this->purchase(), 'movimiento' => null]);
+
+        $this->actingAs($this->account())->get('/compras/10')->assertOk()->assertSee('Recibir mercancía')
+            ->assertDontSee('Editar compra')->assertDontSee('Eliminar este borrador');
+    }
+
     public function test_purchase_uses_the_authorized_registration_service(): void
     {
         $this->mock(CompraRegistroService::class)->shouldReceive('registrar')->once()->with(Mockery::on(static fn (array $d): bool => $d['nro_documento'] === 'A-001' && ! isset($d['monto_total'])), Mockery::type(User::class))->andReturn($this->purchase());
@@ -168,6 +266,8 @@ class ComprasHttpTest extends TestCase
 
     #[TestWith(['POST', '/compras'])]
     #[TestWith(['POST', '/compras/10/recepcion'])]
+    #[TestWith(['PATCH', '/compras/10'])]
+    #[TestWith(['DELETE', '/compras/10'])]
     #[TestWith(['POST', '/compras/proveedores'])]
     #[TestWith(['PATCH', '/compras/proveedores/9'])]
     public function test_all_writes_require_csrf(string $method, string $path): void
@@ -204,6 +304,20 @@ class ComprasHttpTest extends TestCase
         $c->setRelation('detalles', new Collection([$d]));
 
         return $c;
+    }
+
+    private function lot(): Lote
+    {
+        $estante = (new Estante)->newFromBuilder(['id_estante' => 1, 'codigo' => 'A']);
+        $fila = (new Fila)->newFromBuilder(['id_fila' => 2, 'codigo' => '2', 'id_estante' => 1]);
+        $fila->setRelation('estante', $estante);
+        $posicion = (new Posicion)->newFromBuilder(['id_posicion' => 4, 'codigo' => '3', 'id_fila' => 2]);
+        $posicion->setRelation('fila', $fila);
+        $lote = (new Lote)->newFromBuilder(['id_lote' => 31, 'id_producto' => 7, 'id_posicion' => 4, 'codigo_lote' => 'L-2026-01',
+            'fecha_fabricacion' => '2026-01-15', 'fecha_vencimiento' => '2028-01-31', 'cantidad_inicial' => '300', 'cantidad_disponible' => '250']);
+        $lote->setRelation('posicion', $posicion);
+
+        return $lote;
     }
 
     private function purchaseData(): array

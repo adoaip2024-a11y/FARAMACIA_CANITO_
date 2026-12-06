@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\BuscarCompraRequest;
+use App\Http\Requests\EliminarCompraRequest;
 use App\Http\Requests\GuardarCompraRequest;
 use App\Http\Requests\RecibirCompraRequest;
+use App\Models\DetalleCompra;
 use App\Services\CompraConsultaService;
 use App\Services\CompraRecepcionService;
 use App\Services\CompraRegistroService;
@@ -33,10 +35,21 @@ class CompraController extends Controller
 
     public function create(Request $request): View
     {
-        $detalles = $request->old('detalles', []);
-        $ids = is_array($detalles) ? array_filter(array_column($detalles, 'id_unidad_comercial'), static fn (mixed $v): bool => is_int($v) || (is_string($v) && ctype_digit($v))) : [];
+        return view('compras.form', ['proveedores' => $this->consulta->proveedores(),
+            'seleccionadas' => $this->consulta->seleccionadas($this->presentacionesElegidas($request->old('detalles', [])))]);
+    }
 
-        return view('compras.form', ['proveedores' => $this->consulta->proveedores(), 'seleccionadas' => $this->consulta->seleccionadas(array_values($ids))]);
+    public function edit(Request $request, string $compra): View|RedirectResponse
+    {
+        $datos = $this->consulta->detalle($compra);
+        if ($datos['compra']->estado !== 'BORRADOR') {
+            return to_route('compras.show', $compra)->withErrors(['compra' => 'Solo se puede editar una compra en BORRADOR.']);
+        }
+        $lineas = $datos['compra']->detalles->map(static fn (DetalleCompra $detalle): array => ['id_unidad_comercial' => (string) $detalle->id_unidad_comercial,
+            'cantidad' => (string) $detalle->cantidad, 'costo_unitario' => (string) $detalle->costo_unitario])->values()->all();
+
+        return view('compras.form', ['proveedores' => $this->consulta->proveedores(), 'compra' => $datos['compra'], 'lineas' => $lineas,
+            'seleccionadas' => $this->consulta->seleccionadas($this->presentacionesElegidas($request->old('detalles', $lineas)))]);
     }
 
     public function presentaciones(BuscarCompraRequest $request): JsonResponse
@@ -70,6 +83,28 @@ class CompraController extends Controller
         return to_route('compras.show', $compra)->with('status', 'Compra guardada como BORRADOR. El inventario se actualizará al confirmar la recepción completa.');
     }
 
+    public function update(GuardarCompraRequest $request, string $compra): RedirectResponse
+    {
+        try {
+            $this->registro->actualizar($compra, $request->validated(), $request->user());
+        } catch (QueryException $error) {
+            return $this->fallo($request, $error);
+        }
+
+        return to_route('compras.show', $compra)->with('status', 'Compra actualizada. Sigue en BORRADOR hasta que confirmes la recepción.');
+    }
+
+    public function destroy(EliminarCompraRequest $request, string $compra): RedirectResponse
+    {
+        try {
+            $this->registro->eliminar($compra, $request->user());
+        } catch (QueryException $error) {
+            return $this->fallo($request, $error);
+        }
+
+        return to_route('compras.index')->with('status', 'Compra en borrador eliminada. Su número de documento quedó libre para registrarlo de nuevo.');
+    }
+
     public function confirmar(RecibirCompraRequest $request, string $compra): RedirectResponse
     {
         try {
@@ -79,6 +114,14 @@ class CompraController extends Controller
         }
 
         return to_route('compras.show', $compra)->with('status', 'Recepción completa confirmada. Movimiento de inventario #'.$movimiento->id_movimiento_presentacion.'.');
+    }
+
+    /** @return list<string> Presentaciones elegidas en el formulario, solo con identificadores enteros. */
+    private function presentacionesElegidas(mixed $detalles): array
+    {
+        $ids = is_array($detalles) ? array_column(array_filter($detalles, 'is_array'), 'id_unidad_comercial') : [];
+
+        return array_values(array_map('strval', array_filter($ids, static fn (mixed $v): bool => is_int($v) || (is_string($v) && ctype_digit($v)))));
     }
 
     private function fallo(Request $request, QueryException $error): RedirectResponse

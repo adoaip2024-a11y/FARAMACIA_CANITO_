@@ -66,6 +66,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/proveedores/{proveedor}/editar', [ProveedorController::class, 'edit'])->whereNumber('proveedor')->name('proveedores.edit');
         Route::patch('/proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor')->name('proveedores.update');
         Route::get('/{compra}', [CompraController::class, 'show'])->whereNumber('compra')->name('show');
+        Route::get('/{compra}/editar', [CompraController::class, 'edit'])->whereNumber('compra')->name('edit');
+        Route::patch('/{compra}', [CompraController::class, 'update'])->whereNumber('compra')->name('update');
+        Route::delete('/{compra}', [CompraController::class, 'destroy'])->whereNumber('compra')->name('destroy');
         Route::get('/{compra}/recepcion', [CompraController::class, 'recibir'])->whereNumber('compra')->name('recepcion');
         Route::post('/{compra}/recepcion', [CompraController::class, 'confirmar'])->whereNumber('compra')->name('recepcion.store');
     });

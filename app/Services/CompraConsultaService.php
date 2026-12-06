@@ -43,7 +43,7 @@ class CompraConsultaService
     {
         $compra = Compra::query()->with(['proveedor', 'usuario:id_usuario,login',
             'detalles' => static fn (HasMany $d): HasMany => $d->orderBy('id_detalle_compra'),
-            'detalles.unidadComercial.producto', 'detalles.lotes.existenciasPresentacion'])->findOrFail($id);
+            'detalles.unidadComercial.producto', 'detalles.lotes.existenciasPresentacion', 'detalles.lotes.posicion.fila.estante'])->findOrFail($id);
         $movimiento = $compra->getConnection()->table('movimiento_presentacion')->where('id_compra', $compra->getKey())->first();
 
         return compact('compra', 'movimiento');
