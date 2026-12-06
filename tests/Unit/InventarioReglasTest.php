@@ -12,6 +12,7 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Mockery;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -102,5 +103,31 @@ class InventarioReglasTest extends TestCase
         $s = app(InventarioMovimientoService::class);
         $this->assertSame($s->normalizar([$a, $b]), $s->normalizar([$b, $a]));
         $this->assertSame('3', $s->normalizar([$a])[0]['cantidad']);
+    }
+
+    public function test_movement_rows_are_text_even_when_mariadb_returns_native_integers(): void
+    {
+        $connection = Mockery::mock(MySqlConnection::class.'[select]', [
+            static fn () => throw new LogicException('PDO prohibido en las reglas offline.'), ':memory:', '', ['name' => 'sqlite'],
+        ]);
+        $connection->shouldReceive('select')->andReturn([
+            (object) ['id_producto' => 7, 'id_lote' => 31, 'id_unidad_comercial' => 2, 'cantidad' => 10],
+            (object) ['id_producto' => 7, 'id_lote' => 32, 'id_unidad_comercial' => 2, 'cantidad' => 4],
+        ]);
+        DB::purge('sqlite');
+        DB::extend('sqlite', static fn (): MySqlConnection => $connection);
+        $s = app(InventarioMovimientoService::class);
+        $movimiento = (object) ['id_movimiento_presentacion' => 90];
+
+        $this->assertEquals([
+            (object) ['id_producto' => '7', 'id_lote' => '31', 'id_unidad_comercial' => '2', 'cantidad' => '10'],
+            (object) ['id_producto' => '7', 'id_lote' => '32', 'id_unidad_comercial' => '2', 'cantidad' => '4'],
+        ], $s->filas($movimiento));
+        $this->assertSame('10', $s->filas($movimiento)[0]->cantidad);
+        $producto = (new Producto)->newFromBuilder(['id_producto' => 7]);
+        $this->assertTrue($s->coincideFilas($movimiento, $producto, [
+            ['id_lote' => '31', 'id_unidad_comercial' => '2', 'cantidad' => '10'],
+            ['id_lote' => '32', 'id_unidad_comercial' => '2', 'cantidad' => '4'],
+        ], false));
     }
 }
