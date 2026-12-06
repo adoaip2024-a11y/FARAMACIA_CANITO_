@@ -1,7 +1,7 @@
 <x-layouts.app title="Inventario">
     <div class="dashboard-page catalog-page"><x-admin-header active="inventario" />
         <main id="main-content" class="catalog-main">
-            <header class="catalog-heading"><div><p class="catalog-eyebrow">CONTROL FÍSICO POR LOTE</p><h1>Inventario</h1><p>Consulta piezas y envases completos, sus presentaciones y vencimientos.</p></div><a class="catalog-button-secondary" href="{{ route('inventario.movimientos.index') }}">Historial de movimientos</a></header>
+            <header class="catalog-heading"><div><p class="catalog-eyebrow">CONTROL FÍSICO POR LOTE</p><h1>Inventario</h1><p>Consulta piezas y envases completos, sus presentaciones y vencimientos.</p></div><div class="catalog-heading-actions">@if(\Illuminate\Support\Facades\Route::has('inventario.ubicaciones.index'))<a class="catalog-button-secondary" href="{{ route('inventario.ubicaciones.index') }}">Ubicaciones</a>@endif<a class="catalog-button-secondary" href="{{ route('inventario.movimientos.index') }}">Historial de movimientos</a></div></header>
             @include('inventario.avisos')
             <form method="GET" action="{{ route('inventario.index') }}" class="catalog-panel catalog-filters">
                 <div class="catalog-form-grid">

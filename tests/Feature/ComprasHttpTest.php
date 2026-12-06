@@ -113,9 +113,10 @@ class ComprasHttpTest extends TestCase
     public function test_detail_and_complete_receipt_show_purchased_units_and_lot_fields(): void
     {
         $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['compra' => $this->purchase(), 'movimiento' => null]);
-        $this->mock(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([(object) ['id_posicion' => 1, 'codigo' => 'A1', 'descripcion' => 'Estante']]);
+        $this->mock(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([(object) ['id_posicion' => 1, 'codigo' => 'A1', 'descripcion' => 'Estante', 'fila_codigo' => 'F1', 'estante_codigo' => 'E1', 'etiqueta' => 'Estante E1 · Fila F1 · Posición A1']]);
         $this->actingAs($this->account())->get('/compras/10')->assertOk()->assertSee('Recibir mercancía')->assertSee('41.3702');
-        $this->get('/compras/10/recepcion')->assertOk()->assertSee('data-reception-form', false)->assertSee('codigo_lote')->assertSee('fecha_vencimiento')->assertSee('Confirmar recepción completa');
+        $this->get('/compras/10/recepcion')->assertOk()->assertSee('data-reception-form', false)->assertSee('codigo_lote')->assertSee('fecha_vencimiento')->assertSee('Confirmar recepción completa')
+            ->assertSee('Estante E1 · Fila F1 · Posición A1 · Estante')->assertDontSee('No hay posiciones registradas');
     }
 
     public function test_purchase_uses_the_authorized_registration_service(): void

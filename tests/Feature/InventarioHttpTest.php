@@ -21,7 +21,9 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Foundation\ArrayMaintenanceMode;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\DatabasePresenceVerifierInterface;
 use LogicException;
 use Mockery;
@@ -130,11 +132,45 @@ class InventarioHttpTest extends TestCase
     public function test_initial_lot_form_counts_each_presentation_without_fictitious_purchases(): void
     {
         $this->mock(InventarioConsultaService::class)->shouldReceive('producto')->with('7')->andReturn($this->product());
-        $this->app->make(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([(object) ['id_posicion' => 4, 'codigo' => 'P4', 'descripcion' => 'Estante A']]);
+        $this->app->make(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([(object) ['id_posicion' => 4, 'codigo' => 'P4', 'descripcion' => 'Estante A', 'fila_codigo' => 'F1', 'estante_codigo' => 'E1', 'etiqueta' => 'Estante E1 · Fila F1 · Posición P4']]);
         $this->actingAs($this->account())->get('/inventario/productos/7/lotes/nuevo')->assertOk()
             ->assertSee('sin crear compras ficticias')->assertSee('name="presentaciones[0][id_unidad_comercial]"', false)
             ->assertSee('name="presentaciones[1][cantidad]"', false)->assertSee('Registrar lote y existencias')
-            ->assertDontSee('name="id_detalle_compra"', false)->assertDontSee('name="cantidad_inicial"', false);
+            ->assertDontSee('name="id_detalle_compra"', false)->assertDontSee('name="cantidad_inicial"', false)
+            ->assertSee('Estante E1 · Fila F1 · Posición P4 · Estante A')->assertDontSee('No hay posiciones registradas.');
+    }
+
+    public function test_initial_lot_form_links_to_locations_when_no_position_exists(): void
+    {
+        $this->mock(InventarioConsultaService::class)->shouldReceive('producto')->with('7')->andReturn($this->product());
+        $this->app->make(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([]);
+        $this->actingAs($this->account())->get('/inventario/productos/7/lotes/nuevo')->assertOk()
+            ->assertSee('No hay posiciones registradas.')->assertSee('href="'.route('inventario.ubicaciones.index').'"', false);
+    }
+
+    /** Una instalación con la caché de rutas anterior no conoce Ubicaciones hasta su activación. */
+    public function test_inventory_screens_render_while_cached_routes_lack_locations(): void
+    {
+        $router = $this->app->make('router');
+        $cache = new RouteCollection;
+        foreach ($router->getRoutes() as $route) {
+            if (! str_starts_with((string) $route->getName(), 'inventario.ubicaciones.')) {
+                $cache->add($route);
+            }
+        }
+        $router->setRoutes($cache);
+        $this->assertFalse(Route::has('inventario.ubicaciones.index'));
+
+        $product = $this->product();
+        $summary = $this->app->make(InventarioConsultaService::class)->resumen($product);
+        $this->mock(InventarioConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$product]), 1, 25, 1));
+        $this->app->make(InventarioConsultaService::class)->shouldReceive('resumen')->with($product)->andReturn($summary);
+        $this->app->make(InventarioConsultaService::class)->shouldReceive('producto')->with('7')->andReturn($product);
+        $this->app->make(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([]);
+        $this->mock(CatalogoAuxiliarService::class)->shouldReceive('filtrosProductos')->andReturn(['categorias' => new Collection, 'formas' => new Collection]);
+
+        $this->actingAs($this->account())->get('/inventario')->assertOk()->assertSee('Historial de movimientos')->assertDontSee('/inventario/ubicaciones', false);
+        $this->get('/inventario/productos/7/lotes/nuevo')->assertOk()->assertSee('No hay posiciones registradas.')->assertDontSee('/inventario/ubicaciones', false);
     }
 
     public function test_lot_view_shows_balances_and_separate_adjustment_and_opening_forms(): void
