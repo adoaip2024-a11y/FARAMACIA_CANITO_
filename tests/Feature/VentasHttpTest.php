@@ -22,7 +22,9 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Foundation\ArrayMaintenanceMode;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use LogicException;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -79,6 +81,37 @@ class VentasHttpTest extends TestCase
         $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertSee('Cliente no registrado')
             ->assertSee('Efectivo')->assertSee('Mixto: efectivo + QR')->assertSee('FEFO')->assertSee('name="_token"', false)
             ->assertDontSee('name="monto_total"', false)->assertDontSee('name="precio_unitario"', false);
+    }
+
+    public function test_sales_screens_link_to_client_administration(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
+        $this->app->make(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+
+        $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('href="'.route('ventas.clientes.admin.index').'"', false);
+        $this->get('/ventas/nueva')->assertOk()->assertSee('Registrar un cliente nuevo (se abre en otra pestaña)')
+            ->assertSee('href="'.route('ventas.clientes.admin.create').'" target="_blank" rel="noopener"', false);
+    }
+
+    /** Una instalación con la caché de rutas anterior no conoce la administración de clientes hasta su activación. */
+    public function test_sales_screens_render_while_cached_routes_lack_client_administration(): void
+    {
+        $router = $this->app->make('router');
+        $cache = new RouteCollection;
+        foreach ($router->getRoutes() as $route) {
+            if (! str_starts_with((string) $route->getName(), 'ventas.clientes.admin.')) {
+                $cache->add($route);
+            }
+        }
+        $router->setRoutes($cache);
+        $this->assertFalse(Route::has('ventas.clientes.admin.index'));
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
+        $this->app->make(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+
+        $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('Nueva venta')->assertDontSee('/ventas/clientes/administrar', false);
+        $this->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertDontSee('Registrar un cliente nuevo');
     }
 
     public function test_sale_detail_shows_payments_and_inventory_trace(): void
