@@ -15,16 +15,42 @@ class ClienteVentaService
 
     public function __construct(private readonly VentaPagoService $pagos) {}
 
+    /** @return list<array{id:string,nombre:string,ci:?string}> */
     public function buscar(string $buscar): array
     {
-        $query = Cliente::query()->whereRaw('LOWER(TRIM(nombre)) <> ?', [Str::lower(self::NO_REGISTRADO)]);
+        $query = $this->sinReservado();
         if (trim($buscar) !== '') {
             $patron = BusquedaLiteral::patron(trim($buscar));
             $query->where(static fn (Builder $q): Builder => $q->whereRaw("nombre LIKE ? ESCAPE '!'", [$patron])
                 ->orWhereRaw("apellido LIKE ? ESCAPE '!'", [$patron])->orWhereRaw("ci LIKE ? ESCAPE '!'", [$patron]));
         }
 
-        return $query->orderBy('nombre')->orderBy('id_cliente')->limit(30)->get(['id_cliente', 'nombre', 'apellido', 'ci'])
+        return $this->opciones($query->orderBy('nombre')->orderBy('id_cliente')->limit(30));
+    }
+
+    /**
+     * Todos los clientes registrados para el selector de la venta, sin el registro reservado.
+     *
+     * @return list<array{id:string,nombre:string,ci:?string}>
+     */
+    public function registrados(): array
+    {
+        return $this->opciones($this->sinReservado()->orderBy('nombre')->orderBy('apellido')->orderBy('id_cliente'));
+    }
+
+    /** @return Builder<Cliente> */
+    private function sinReservado(): Builder
+    {
+        return Cliente::query()->whereRaw('LOWER(TRIM(nombre)) <> ?', [Str::lower(self::NO_REGISTRADO)]);
+    }
+
+    /**
+     * @param  Builder<Cliente>  $query
+     * @return list<array{id:string,nombre:string,ci:?string}>
+     */
+    private function opciones(Builder $query): array
+    {
+        return $query->get(['id_cliente', 'nombre', 'apellido', 'ci'])
             ->map(static fn (Cliente $c): array => ['id' => (string) $c->getKey(), 'nombre' => trim($c->nombre.' '.$c->apellido), 'ci' => $c->ci])->all();
     }
 

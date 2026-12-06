@@ -236,6 +236,38 @@ class ClienteAdministracionTest extends TestCase
         $this->patchJson(self::BASE.'/999', ['nombre' => 'X'])->assertNotFound();
     }
 
+    public function test_the_sale_select_receives_every_registered_client_except_the_reserved_one(): void
+    {
+        Cliente::factory()->create(['nombre' => 'Lucía', 'apellido' => 'Condori', 'ci' => null]);
+        Cliente::factory()->create(['nombre' => ' Cliente NO registrado ', 'apellido' => null, 'ci' => null]);
+        $ana = Cliente::factory()->create(['nombre' => 'Ana', 'apellido' => 'Quispe', 'ci' => '4567890 LP']);
+        Cliente::factory()->create(['nombre' => 'Ana', 'apellido' => 'Flores', 'ci' => '111']);
+        Cliente::factory()->count(40)->sequence(static fn ($s): array => ['nombre' => 'Zoe '.str_pad((string) $s->index, 2, '0', STR_PAD_LEFT), 'apellido' => null, 'ci' => null])->create();
+
+        $clientes = $this->app->make(ClienteVentaService::class)->registrados();
+
+        $this->assertCount(43, $clientes);
+        $this->assertSame([['id' => '4', 'nombre' => 'Ana Flores', 'ci' => '111'], ['id' => (string) $ana->getKey(), 'nombre' => 'Ana Quispe', 'ci' => '4567890 LP'],
+            ['id' => '1', 'nombre' => 'Lucía Condori', 'ci' => null]], array_slice($clientes, 0, 3));
+        $this->assertSame('Zoe 39', end($clientes)['nombre']);
+        $this->assertNotContains('2', array_column($clientes, 'id'));
+    }
+
+    public function test_saving_a_client_tells_open_sales_through_the_client_page(): void
+    {
+        $this->actingAs($this->cuenta());
+
+        $this->post(self::BASE, ['nombre' => 'Ana', 'apellido' => 'Quispe', 'ci' => '123'])
+            ->assertSessionHas('cliente_guardado', ['id' => '1', 'nombre' => 'Ana Quispe', 'ci' => '123', 'nuevo' => true]);
+        $this->get(self::BASE.'/1')->assertOk()
+            ->assertSee('<script type="application/json" data-client-saved>{"id":"1","nombre":"Ana Quispe","ci":"123","nuevo":true}</script>', false)
+            ->assertSee('data-client-saved-notice hidden', false);
+        $this->get(self::BASE.'/1')->assertOk()->assertDontSee('data-client-saved', false);
+
+        $this->patch(self::BASE.'/1', ['nombre' => 'Ana María', 'apellido' => 'Quispe'])
+            ->assertSessionHas('cliente_guardado', ['id' => '1', 'nombre' => 'Ana María Quispe', 'ci' => null, 'nuevo' => false]);
+    }
+
     public function test_search_and_pagination_use_stable_order_and_preserve_the_filter(): void
     {
         Cliente::factory()->create(['nombre' => 'Beatriz', 'apellido' => 'Mamani', 'ci' => '50%_!', 'telefono' => null]);

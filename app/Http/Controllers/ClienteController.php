@@ -82,6 +82,8 @@ class ClienteController extends Controller
         }
 
         return to_route('ventas.clientes.admin.show', $cliente)
-            ->with('status', $id === null ? 'Cliente registrado correctamente.' : 'Cliente actualizado correctamente.');
+            ->with('status', $id === null ? 'Cliente registrado correctamente.' : 'Cliente actualizado correctamente.')
+            ->with('cliente_guardado', ['id' => (string) $cliente->getKey(), 'nombre' => trim($cliente->nombre.' '.$cliente->apellido),
+                'ci' => $cliente->ci, 'nuevo' => $id === null]);
     }
 }

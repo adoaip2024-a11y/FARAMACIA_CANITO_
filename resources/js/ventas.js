@@ -1,4 +1,7 @@
 import { moneyUnits, formatMoney, quantity, previewTotal } from './compras.js';
+import { searchableSelect } from './combobox.js';
+
+const CLIENT_CHANNEL = 'canito-clientes';
 
 export function saleTotal(rows) {
     rows.forEach((row) => { if (moneyUnits(row.precio_esperado) === 0n) { throw new Error('Precio positivo requerido'); } });
@@ -99,17 +102,8 @@ export function initializeSaleForm(form) {
     form.querySelector('[data-sale-search-button]').addEventListener('click', () => search(form.dataset.searchUrl, form.querySelector('[data-sale-search]').value, results, status, (unit) => {
         buttonResult(results, unit.nombre + ' · ' + unit.presentacion + ' · Bs ' + unit.precio_unitario + ' · stock directo ' + unit.stock_directo + (unit.requiere_apertura ? ' · puede requerir apertura' : ''), () => add(unit));
     }));
-    const clientResults = form.querySelector('[data-sale-client-results]');
-    form.querySelector('[data-sale-client-button]').addEventListener('click', () => search(form.dataset.clientsUrl, form.querySelector('[data-sale-client-search]').value, clientResults, form.querySelector('[data-sale-client-status]'), (client) => {
-        buttonResult(clientResults, client.nombre + (client.ci ? ' · CI ' + client.ci : ''), () => {
-            const select = form.querySelector('[data-sale-client]'); let option = Array.from(select.options).find((value) => value.value === client.id);
-            if (!option) { option = document.createElement('option'); option.value = client.id; option.textContent = client.nombre + (client.ci ? ' · CI ' + client.ci : ''); select.append(option); }
-            select.value = client.id; change();
-        });
-    }));
-    for (const [inputSelector, buttonSelector] of [['[data-sale-search]', '[data-sale-search-button]'], ['[data-sale-client-search]', '[data-sale-client-button]']]) {
-        form.querySelector(inputSelector).addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); form.querySelector(buttonSelector).click(); } });
-    }
+    initializeClientPicker(form, change);
+    form.querySelector('[data-sale-search]').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); form.querySelector('[data-sale-search-button]').click(); } });
     mode.addEventListener('change', updatePayments); cash.addEventListener('input', updatePayments); qr.addEventListener('input', updatePayments);
     form.querySelector('[data-sale-complete-qr]').addEventListener('click', () => {
         try { qr.value = qrRemainder(total, cash.value); updatePayments(); change(); }
@@ -119,4 +113,63 @@ export function initializeSaleForm(form) {
     catch { status.textContent = 'Revisa las presentaciones del carrito.'; }
     update();
     window.addEventListener('pageshow', update);
+}
+
+export function clientLabel(client) {
+    return client.nombre + (client.ci ? ' · CI ' + client.ci : '');
+}
+
+function initializeClientPicker(form, change) {
+    const select = form.querySelector('[data-sale-client]');
+    const status = form.querySelector('[data-sale-client-status]');
+    let timer = null;
+    let latest = '';
+    const picker = searchableSelect(select, {
+        placeholder: 'Escribe nombre, apellido o CI',
+        emptyText: 'Sin coincidencias. Si es nuevo, regístralo con el enlace de abajo.',
+        onQuery: (query) => {
+            clearTimeout(timer);
+            latest = query.trim();
+            if (latest.length < 2) { return; }
+            timer = setTimeout(async () => {
+                const buscado = latest;
+                try {
+                    const url = new URL(form.dataset.clientsUrl, window.location.origin); url.searchParams.set('buscar', buscado);
+                    const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                    if (!response.ok || buscado !== latest) { return; }
+                    (await response.json()).data.forEach((client) => picker.addOption(client.id, clientLabel(client)));
+                } catch { /* La lista cargada con la página sigue disponible. */ }
+            }, 300);
+        },
+    });
+    select.addEventListener('change', change);
+    if (!('BroadcastChannel' in window)) { return; }
+    let waiting = false;
+    form.querySelector('[data-sale-client-register]')?.addEventListener('click', () => { waiting = true; });
+    const channel = new BroadcastChannel(CLIENT_CHANNEL);
+    channel.addEventListener('message', (event) => {
+        const client = event.data;
+        if (client?.tipo !== 'guardado' || typeof client.id !== 'string' || typeof client.nombre !== 'string') { return; }
+        picker.addOption(client.id, clientLabel(client));
+        if (client.nuevo && waiting) {
+            waiting = false; picker.choose(client.id);
+            status.textContent = 'Cliente ' + client.nombre + ' registrado y seleccionado para esta venta.';
+            channel.postMessage({ tipo: 'seleccionado', id: client.id });
+        } else if (client.nuevo) {
+            status.textContent = 'Se agregó ' + client.nombre + ' a la lista de clientes.';
+        }
+    });
+}
+
+/** Avisa a las ventas abiertas en otras pestañas que se guardó un cliente. */
+export function announceSavedClient(element) {
+    if (!('BroadcastChannel' in window)) { return; }
+    let client;
+    try { client = JSON.parse(element.textContent); } catch { return; }
+    const channel = new BroadcastChannel(CLIENT_CHANNEL);
+    const notice = document.querySelector('[data-client-saved-notice]');
+    channel.addEventListener('message', (event) => {
+        if (event.data?.tipo === 'seleccionado' && event.data.id === String(client.id) && notice) { notice.hidden = false; }
+    });
+    channel.postMessage({ tipo: 'guardado', id: String(client.id), nombre: String(client.nombre), ci: client.ci ?? null, nuevo: client.nuevo === true });
 }

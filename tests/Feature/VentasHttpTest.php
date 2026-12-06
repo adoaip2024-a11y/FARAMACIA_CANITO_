@@ -78,9 +78,32 @@ class VentasHttpTest extends TestCase
     {
         $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->once()->andReturn($this->registeredClients());
         $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertSee('Cliente no registrado')
             ->assertSee('Efectivo')->assertSee('Mixto: efectivo + QR')->assertSee('FEFO')->assertSee('name="_token"', false)
             ->assertDontSee('name="monto_total"', false)->assertDontSee('name="precio_unitario"', false);
+    }
+
+    public function test_sale_form_lists_every_registered_client_in_one_select_without_a_separate_search(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->once()->andReturn($this->registeredClients());
+
+        $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
+            ->assertSeeInOrder(['<select id="id_cliente" name="id_cliente" data-sale-client', '<option value="">Cliente no registrado</option>',
+                '<option value="9" >Ana Quispe · CI 4567890 LP</option>', '<option value="12" >Jorge Flores</option>', '</select>'], false)
+            ->assertDontSee('Buscar cliente')->assertDontSee('data-sale-client-search', false)->assertDontSee('data-sale-client-results', false);
+    }
+
+    public function test_sale_form_keeps_the_client_chosen_before_a_failed_confirmation(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->once()->andReturn($this->registeredClients());
+
+        $this->actingAs($this->account())->withSession(['_old_input' => ['id_cliente' => '12']])->get('/ventas/nueva')->assertOk()
+            ->assertSee('<option value="12" selected>Jorge Flores</option>', false)->assertSee('<option value="9" >Ana Quispe', false);
     }
 
     public function test_sales_screens_link_to_client_administration(): void
@@ -88,6 +111,7 @@ class VentasHttpTest extends TestCase
         $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
         $this->app->make(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
         $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('href="'.route('ventas.clientes.admin.index').'"', false);
         $this->get('/ventas/nueva')->assertOk()->assertSee('Registrar un cliente nuevo (se abre en otra pestaña)')
@@ -109,6 +133,7 @@ class VentasHttpTest extends TestCase
         $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
         $this->app->make(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
         $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('Nueva venta')->assertDontSee('/ventas/clientes/administrar', false);
         $this->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertDontSee('Registrar un cliente nuevo');
@@ -187,6 +212,12 @@ class VentasHttpTest extends TestCase
     {
         return ['nro_comprobante' => ' CAN-PRUEBA ', 'id_cliente' => null, 'detalles' => [['id_unidad_comercial' => '2', 'cantidad' => '1', 'precio_esperado' => '7.7500']],
             'pagos' => [['medio' => 'EFECTIVO', 'monto' => '7.7500', 'referencia_pago' => null]]];
+    }
+
+    /** @return list<array{id:string,nombre:string,ci:?string}> */
+    private function registeredClients(): array
+    {
+        return [['id' => '9', 'nombre' => 'Ana Quispe', 'ci' => '4567890 LP'], ['id' => '12', 'nombre' => 'Jorge Flores', 'ci' => null]];
     }
 
     private function types(): array

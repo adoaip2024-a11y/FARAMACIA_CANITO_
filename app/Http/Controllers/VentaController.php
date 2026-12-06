@@ -39,14 +39,15 @@ class VentaController extends Controller
         } catch (ValidationException $error) {
             $errorCatalogo = array_values($error->errors())[0][0];
         }
+        $clientes = $this->clientes->registrados();
         $cliente = null;
         $id = $request->old('id_cliente');
-        if (is_scalar($id) && ctype_digit((string) $id)) {
+        if (is_scalar($id) && ctype_digit((string) $id) && ! in_array((string) $id, array_column($clientes, 'id'), true)) {
             $cliente = Cliente::find($id);
         }
 
         return view('ventas.form', ['seleccionadas' => $this->consulta->seleccionadas(array_values($ids)), 'comprobante' => 'CAN-'.Str::ulid(),
-            'tipos' => $tipos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente]);
+            'tipos' => $tipos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente, 'clientes' => $clientes]);
     }
 
     public function presentaciones(BuscarVentaRequest $request): JsonResponse
