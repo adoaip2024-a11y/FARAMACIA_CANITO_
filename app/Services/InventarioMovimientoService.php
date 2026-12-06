@@ -477,11 +477,22 @@ class InventarioMovimientoService
             && $nota->observacion === $observacion && (string) $nota->id_usuario === (string) $movimiento->id_usuario;
     }
 
+    /**
+     * Filas físicas del movimiento, siempre como texto: MariaDB entrega los BIGINT como enteros nativos
+     * y todas las comparaciones del inventario son exactas sobre texto.
+     *
+     * @return list<object{id_producto: string, id_lote: string, id_unidad_comercial: string, cantidad: string}>
+     */
     public function filas(object $movimiento): array
     {
-        return (new Producto)->getConnection()->table('detalle_movimiento_presentacion as d')->join('existencia_presentacion as e',
+        $filas = (new Producto)->getConnection()->table('detalle_movimiento_presentacion as d')->join('existencia_presentacion as e',
             'e.id_existencia_presentacion', '=', 'd.id_existencia_presentacion')->where('d.id_movimiento_presentacion', $movimiento->id_movimiento_presentacion)
             ->orderBy('e.id_lote')->orderBy('e.id_unidad_comercial')->get(['e.id_producto', 'e.id_lote', 'e.id_unidad_comercial', 'd.cantidad'])->all();
+
+        return array_map(static fn (object $fila): object => (object) [
+            'id_producto' => (string) $fila->id_producto, 'id_lote' => (string) $fila->id_lote,
+            'id_unidad_comercial' => (string) $fila->id_unidad_comercial, 'cantidad' => (string) $fila->cantidad,
+        ], $filas);
     }
 
     public function coincideFilas(object $movimiento, Producto $producto, array $esperadas, bool $salida): bool
