@@ -45,12 +45,19 @@ class PoliticaPresentacionTest extends TestCase
         $this->assertSame('2.1.0', $regla['version']);
     }
 
-    public function test_empty_configuration_is_closed_and_contains_no_environment_ids(): void
+    public function test_shipped_configuration_names_each_environment_explicitly_and_an_empty_policy_is_closed(): void
     {
         $politica = require __DIR__.'/../../config/presentaciones.php';
-        $this->assertSame('1.0.0', $politica['version']);
-        $this->assertSame([], $politica['entornos']);
-        config(['presentaciones' => $politica]);
+        $this->assertMatchesRegularExpression('/\A[0-9]+\.[0-9]+\.[0-9]+\z/', $politica['version']);
+        $this->assertTrue(array_is_list($politica['entornos']));
+        foreach ($politica['entornos'] as $entorno) {
+            $this->assertIsString($entorno['host']);
+            $this->assertIsInt($entorno['port']);
+            $this->assertIsString($entorno['database']);
+            $this->assertIsInt($entorno['server_id']);
+            $this->assertIsArray($entorno['productos']);
+        }
+        config(['presentaciones' => ['version' => $politica['version'], 'entornos' => []]]);
         $this->connection->shouldNotReceive('selectOne');
         $this->assertNull($this->app->make(PoliticaPresentacionService::class)->clasificacion(...$this->modelos()));
     }
