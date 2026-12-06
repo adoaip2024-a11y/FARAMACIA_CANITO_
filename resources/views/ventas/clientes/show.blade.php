@@ -11,6 +11,10 @@
                 </div>
             </header>
             @include('inventario.avisos')
+            @if(is_array(session('cliente_guardado')))
+                <script type="application/json" data-client-saved>@json(session('cliente_guardado'))</script>
+                <div class="catalog-notice" role="status" data-client-saved-notice hidden><strong>Cliente seleccionado en la venta</strong><p>La venta que dejaste abierta ya tiene a este cliente. Puedes cerrar esta pestaña y continuar allí.</p></div>
+            @endif
             @if($cliente->esReservado())
                 <div class="catalog-notice"><strong>Registro reservado</strong><p>Ventas usa este registro cuando no se identifica al cliente. No se edita ni se elimina desde aquí.</p></div>
             @endif

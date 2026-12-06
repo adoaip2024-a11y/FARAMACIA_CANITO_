@@ -1259,6 +1259,71 @@
     color: #87979e;
 }
 
+.catalog-field-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #087e80;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.catalog-field-link:hover {
+    text-decoration: underline;
+}
+
+.catalog-combobox {
+    position: relative;
+}
+
+.catalog-combobox > input {
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2361757f'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+}
+
+.catalog-combobox-popup {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    padding: 6px;
+    border: 1px solid #ccdadd;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 14px 28px #0f2f3a1f;
+}
+
+.catalog-combobox-list {
+    max-height: 264px;
+    overflow-y: auto;
+}
+
+.catalog-combobox-option {
+    padding: 9px 10px;
+    border-radius: 6px;
+    color: #294953;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.catalog-combobox-option:hover, .catalog-combobox-option.is-active {
+    background: #edf7f6;
+}
+
+.catalog-combobox-option[aria-selected='true'] {
+    color: #087e80;
+    font-weight: 650;
+}
+
+.catalog-combobox-note {
+    padding: 6px 10px 2px;
+    color: #61757f;
+    font-size: 12px;
+}
+
 .catalog-input-icon {
     position: relative;
 }

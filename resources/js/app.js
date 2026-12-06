@@ -50,6 +50,7 @@ import { initializePurchaseForm, initializeReceptionForm } from './compras.js';
 document.querySelectorAll('[data-purchase-form]').forEach(initializePurchaseForm);
 document.querySelectorAll('[data-reception-form]').forEach(initializeReceptionForm);
 
-import { initializeSaleForm } from './ventas.js';
+import { initializeSaleForm, announceSavedClient } from './ventas.js';
 
 document.querySelectorAll('[data-sale-form]').forEach(initializeSaleForm);
+document.querySelectorAll('[data-client-saved]').forEach(announceSavedClient);
