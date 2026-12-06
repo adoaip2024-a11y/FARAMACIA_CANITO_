@@ -1,6 +1,6 @@
 # Arquitectura de Farmacia Canito
 
-Revisión de código: 2026-12-05. Laravel instalado 13.38.0, PHP 8.3 y MariaDB validada 10.11.16. Aplicación monolítica Blade para una farmacia y un local; no hay un servicio de API independiente.
+Revisión al 2026-12-06. Aplicación monolítica Blade para una farmacia y un local con Laravel 13.38.0, PHP 8.3 y MariaDB 10.11.16 en el entorno verificado.
 
 ## Capas y recorrido de una petición
 
@@ -23,14 +23,15 @@ Revisión de código: 2026-12-05. Laravel instalado 13.38.0, PHP 8.3 y MariaDB v
 | Acceso y panel | `Auth/AuthenticatedSessionController`, `DashboardController` | Autenticación Laravel y `LoginRequest`; modelo `User` | `auth/login`, `dashboard` |
 | Productos | `ProductoController` | `ProductoConsultaService`, `ProductoAdministracionService`, `ProductoHistorialService` | `catalogo/productos/*` |
 | Catálogos consultables | `CatalogoAuxiliarController` | `CatalogoAuxiliarService` | Respuestas JSON; se consumen también desde formularios |
-| Categorías | `CategoriaController` | `CategoriaAdministracionService` | `catalogo/categorias/*`; activación pendiente |
+| Categorías | `CategoriaController` | `CategoriaAdministracionService` | `catalogo/categorias/*` |
+| Formas farmacéuticas y unidades de medida | `CatalogoFarmaceuticoController` | `CatalogoFarmaceuticoAdministracionService` | `catalogo/auxiliares/*` |
 | Presentaciones | `UnidadComercialController` | `UnidadComercialAdministracionService`, `UnidadComercialHistorialService`, `ConversionPresentacionService`, `PoliticaPresentacionService` | `catalogo/unidades/form` y ficha del producto |
 | Proveedores | `ProveedorController` | `ProveedorService` | `compras/proveedores/*` |
 | Compras y recepción | `CompraController` | `CompraRegistroService`, `CompraRecepcionService`, `CompraConsultaService`, `ImporteCompraService` | `compras/*` |
 | Inventario | `InventarioController` | `InventarioConsultaService`, `InventarioMatrizService`, `InventarioMovimientoService`, `InventarioFifoService`, `LoteRegistroService` | `inventario/*` |
 | Ventas y pagos | `VentaController` | `VentaConfirmacionService`, `VentaConsultaService`, `VentaPagoService`, `ClienteVentaService` | `ventas/*` |
 
-No existe `ClienteController` ni CRUD de clientes. Tampoco hay controladores de administración de formas farmacéuticas o medidas. Los proveedores pertenecen a Compras.
+La administración de formas y medidas comparte cinco definiciones bajo `/catalogo/{catalogo}/administrar`. Solo admite `formas-farmaceuticas` y `unidades-medida`. Los formularios usan `CatalogoAuxiliarService` para consultar formas, medidas y categorías. El selector de clientes vive en Ventas y su administración está pendiente. Proveedores pertenece a Compras.
 
 ## Flujos transaccionales
 
@@ -48,7 +49,9 @@ flowchart TD
     J --> K[Pagos completos y confirmación atómica]
 ```
 
-La compra en borrador no aumenta el inventario. La recepción reutiliza matriz, conversiones y movimientos. La venta confirma inventario, distribución por lote y pagos dentro de una transacción. Las claves/documentos únicos permiten comprobar reintentos; no añadir un segundo descuento mediante notas.
+La compra en borrador queda pendiente de recepción y mantiene el inventario. La recepción reutiliza matriz, conversiones y movimientos. La venta confirma inventario, distribución por lote y pagos dentro de una transacción. Las claves y los documentos únicos permiten comprobar reintentos. Una venta genera un movimiento principal de salida y conserva las aperturas en movimientos independientes.
+
+El precio de venta está en `unidad_comercial.precio_venta` y Ventas lo toma de la presentación elegida. El costo de adquisición se guarda en `detalle_compra.costo_unitario` por presentación comprada. La habilitación comercial requiere política aprobada para el entorno y matriz completa. El flujo existente de estos campos está pendiente de una revisión de usabilidad y de un recorrido autenticado con el propietario.
 
 ## Conexiones y despliegue
 
