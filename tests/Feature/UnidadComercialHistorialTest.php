@@ -137,6 +137,23 @@ class UnidadComercialHistorialTest extends TestCase
         $this->historial()->validarCambios($this->producto(), $actual, $propuesta, [$actual]);
     }
 
+    public function test_the_error_points_to_what_must_change_before_activating(): void
+    {
+        $actual = $this->unidad();
+        $propuesta = clone $actual;
+        $propuesta->estado = 'ACTIVO';
+        $inactivo = $this->producto();
+        $inactivo->estado = 'INACTIVO';
+        foreach ([[$inactivo, 'estado'], [$this->producto(), 'tipo_envase_primario']] as [$producto, $campo]) {
+            try {
+                $this->historial()->validarCambios($producto, $actual, $propuesta, [$actual]);
+                $this->fail('La activación debía rechazarse.');
+            } catch (ValidationException $error) {
+                $this->assertSame([$campo], array_keys($error->errors()));
+            }
+        }
+    }
+
     public function test_active_product_base_cannot_be_deactivated(): void
     {
         $actual = $this->unidad(['es_unidad_base' => 1, 'factor_conversion_base' => '1', 'id_unidad_fraccionamiento' => null, 'estado' => 'ACTIVO']);

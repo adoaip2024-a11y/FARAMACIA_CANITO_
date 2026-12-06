@@ -4,12 +4,11 @@ namespace App\Services;
 
 use App\Models\Producto;
 use App\Models\UnidadComercial;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Validation\ValidationException;
 
 class PoliticaPresentacionService
 {
-    public function __construct(private readonly Repository $config) {}
+    public function __construct(private readonly PoliticaPresentacionAlmacenService $almacen) {}
 
     /** @return array{version: string, tipo_envase_primario: string, operaciones: list<string>, permite_fraccionamiento: bool}|null */
     public function clasificacion(Producto $producto, UnidadComercial $unidad, UnidadComercial $base): ?array
@@ -20,12 +19,13 @@ class PoliticaPresentacionService
             || $base->id_unidad_fraccionamiento !== null || $unidad->getKey() === null) {
             return null;
         }
-        $version = $this->config->get('presentaciones.version');
+        $politica = $this->almacen->leer();
+        $version = $politica['version'];
         if (! is_string($version) || preg_match('/\A[0-9]+\.[0-9]+\.[0-9]+\z/', $version) !== 1) {
             return null;
         }
         $connection = $producto->getConnection();
-        $entornos = $this->config->get('presentaciones.entornos', []);
+        $entornos = $politica['entornos'];
         if (! is_array($entornos)) {
             return null;
         }

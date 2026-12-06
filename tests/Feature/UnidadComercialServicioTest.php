@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Producto;
 use App\Models\UnidadComercial;
 use App\Services\ConversionPresentacionService;
+use App\Services\InventarioMatrizService;
+use App\Services\PoliticaPresentacionAlmacenService;
 use App\Services\PoliticaPresentacionService;
 use App\Services\UnidadComercialAdministracionService;
 use App\Services\UnidadComercialHistorialService;
@@ -35,30 +37,35 @@ class UnidadComercialServicioTest extends TestCase
     /** @var list<array<string, mixed>> */
     private array $guardadas = [];
 
+    private PoliticaPresentacionAlmacenService $almacen;
+
+    private const IDENTIDAD = ['host' => '127.0.0.1', 'port' => 3317, 'database' => ':memory:', 'server_id' => 5];
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->connection = Mockery::mock(MySqlConnection::class.'[transaction]', [
+        $this->connection = Mockery::mock(MySqlConnection::class.'[transaction,selectOne]', [
             static fn () => throw new LogicException('Este doble transaccional no permite abrir PDO.'),
-            ':memory:', '', ['name' => 'sqlite', 'driver' => 'mysql'],
+            ':memory:', '', ['name' => 'sqlite', 'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 3317],
         ]);
-        $this->connection->shouldReceive('transaction')->once()->andReturnUsing(function (Closure $callback): mixed {
-            $this->profundidad++;
-            try {
-                $resultado = $callback($this->connection);
-                $this->confirmadas++;
-
-                return $resultado;
-            } catch (Throwable $error) {
-                $this->guardadas = [];
-                $this->revertidas++;
-                throw $error;
-            } finally {
-                $this->profundidad--;
-            }
-        });
+        $this->connection->shouldReceive('selectOne')->with('SELECT DATABASE() AS base, @@port AS puerto, @@server_id AS servidor')
+            ->andReturn((object) ['base' => ':memory:', 'puerto' => 3317, 'servidor' => 5])->byDefault();
+        $this->esperarTransaccion();
         DB::purge('sqlite');
         DB::extend('sqlite', fn (): MySqlConnection => $this->connection);
+        config(['presentaciones' => ['version' => '1.0.0', 'entornos' => []]]);
+        $this->almacen = new PoliticaPresentacionAlmacenService($this->app['config'], sys_get_temp_dir().'/unidad-politica-'.bin2hex(random_bytes(6)).'/politica-presentaciones.json');
+        $this->app->instance(PoliticaPresentacionAlmacenService::class, $this->almacen);
+    }
+
+    protected function tearDown(): void
+    {
+        $directorio = dirname($this->almacen->ruta());
+        foreach (glob($directorio.'/*') ?: [] as $archivo) {
+            unlink($archivo);
+        }
+        @rmdir($directorio);
+        parent::tearDown();
     }
 
     public function test_new_presentation_is_always_inactive_non_base_and_unavailable(): void
@@ -106,7 +113,7 @@ class UnidadComercialServicioTest extends TestCase
         $datos = $this->payload() + ['estado' => 'INACTIVO', 'habilitada_compra' => 0, 'habilitada_venta' => 0];
         $datos[$campo] = $valor;
         $servicio = $this->servicio();
-        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'estado');
+        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'tipo_envase_primario');
     }
 
     public function test_missing_or_foreign_destination_is_rejected_before_saving(): void
@@ -183,6 +190,133 @@ class UnidadComercialServicioTest extends TestCase
         $this->rechazar(fn () => $servicio->actualizar('7', '13', $datos), 'estado');
     }
 
+    public function test_choosing_the_package_type_approves_and_enables_the_presentation_in_the_same_save(): void
+    {
+        $this->mock(InventarioMatrizService::class)->shouldReceive('verificarCompleta')->once();
+        $datos = $this->payload() + ['estado' => 'ACTIVO', 'habilitada_compra' => 1, 'habilitada_venta' => 0, 'tipo_envase_primario' => 'tableta'];
+        $datos['factor_conversion_base'] = '10';
+
+        $resultado = $this->servicio()->actualizar('7', '12', $datos);
+
+        $this->assertSame('ACTIVO', $resultado->estado);
+        $this->assertTrue($resultado->habilitada_compra);
+        $this->assertCount(1, $this->guardadas);
+        $this->assertArrayNotHasKey('tipo_envase_primario', $this->guardadas[0]);
+        $this->assertSame(1, $this->confirmadas);
+        $this->assertSame(['version' => '1.0.1', 'entornos' => [self::IDENTIDAD + ['productos' => [7 => [
+            'id_forma_farmaceutica' => 3, 'id_unidad_base' => 1, 'tipo_envase_primario' => 'tableta', 'presentaciones' => [
+                12 => ['operaciones' => ['compra'], 'permite_fraccionamiento' => true, 'factor_conversion_base' => '10', 'id_unidad_fraccionamiento' => 1],
+            ],
+        ]]]]], json_decode((string) file_get_contents($this->almacen->ruta()), true));
+        $this->assertSame(['compra'], $this->app->make(PoliticaPresentacionService::class)->clasificacion($this->producto(), $resultado, $this->unidades()->first())['operaciones']);
+    }
+
+    public function test_earlier_approved_operations_and_presentations_are_kept_when_enabling_another_one(): void
+    {
+        $base = ['operaciones' => ['venta'], 'permite_fraccionamiento' => false, 'factor_conversion_base' => '1', 'id_unidad_fraccionamiento' => null];
+        config(['presentaciones' => ['version' => '1.0.4', 'entornos' => [self::IDENTIDAD + ['productos' => [7 => [
+            'id_forma_farmaceutica' => 3, 'id_unidad_base' => 1, 'tipo_envase_primario' => 'tableta', 'presentaciones' => [
+                1 => $base,
+                12 => ['operaciones' => ['venta'], 'permite_fraccionamiento' => true, 'factor_conversion_base' => '10', 'id_unidad_fraccionamiento' => 1],
+            ],
+        ]]]]]]);
+        $this->mock(InventarioMatrizService::class)->shouldReceive('verificarCompleta')->once();
+        $datos = $this->payload() + ['estado' => 'INACTIVO', 'habilitada_compra' => 1, 'habilitada_venta' => 0, 'tipo_envase_primario' => 'tableta'];
+        $datos['factor_conversion_base'] = '10';
+
+        $this->servicio()->actualizar('7', '12', $datos);
+
+        $politica = $this->almacen->leer();
+        $this->assertSame('1.0.5', $politica['version']);
+        $this->assertSame([1 => $base, 12 => ['operaciones' => ['compra', 'venta'], 'permite_fraccionamiento' => true, 'factor_conversion_base' => '10', 'id_unidad_fraccionamiento' => 1]],
+            $politica['entornos'][0]['productos'][7]['presentaciones']);
+    }
+
+    public function test_without_a_package_type_nothing_is_approved_and_enabling_is_refused(): void
+    {
+        $this->mock(InventarioMatrizService::class)->shouldNotReceive('verificarCompleta');
+        $datos = $this->payload() + ['estado' => 'ACTIVO', 'habilitada_compra' => 1, 'habilitada_venta' => 0, 'tipo_envase_primario' => null];
+        $datos['factor_conversion_base'] = '10';
+        $servicio = $this->servicio();
+
+        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'tipo_envase_primario');
+        $this->assertFalse($this->almacen->enArchivo());
+    }
+
+    public function test_a_refused_or_failed_save_does_not_record_the_approval(): void
+    {
+        $this->mock(InventarioMatrizService::class)->shouldReceive('verificarCompleta')->once();
+        $datos = $this->payload() + ['estado' => 'ACTIVO', 'habilitada_compra' => 0, 'habilitada_venta' => 1, 'tipo_envase_primario' => 'tableta'];
+        $datos['factor_conversion_base'] = '10';
+        $servicio = $this->servicio();
+        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'precio_venta');
+        $this->assertFalse($this->almacen->enArchivo());
+
+        $datos['precio_venta'] = '2.5000';
+        $this->esperarTransaccion();
+        $this->mock(InventarioMatrizService::class)->shouldReceive('verificarCompleta')->once();
+        $fallo = new RuntimeException('Fallo simulado al guardar');
+        try {
+            $this->servicio(null, null, $fallo)->actualizar('7', '12', $datos);
+            $this->fail('El fallo al guardar debía propagarse.');
+        } catch (RuntimeException $error) {
+            $this->assertSame($fallo, $error);
+        }
+        $this->assertSame(2, $this->revertidas);
+        $this->assertSame(0, $this->confirmadas);
+        $this->assertFalse($this->almacen->enArchivo());
+    }
+
+    public function test_an_installation_that_does_not_match_its_server_cannot_approve(): void
+    {
+        $this->connection->shouldReceive('selectOne')->with('SELECT DATABASE() AS base, @@port AS puerto, @@server_id AS servidor')
+            ->andReturn((object) ['base' => 'otra_base', 'puerto' => 3317, 'servidor' => 5]);
+        $datos = $this->payload() + ['estado' => 'ACTIVO', 'habilitada_compra' => 1, 'habilitada_venta' => 0, 'tipo_envase_primario' => 'tableta'];
+        $datos['factor_conversion_base'] = '10';
+        $servicio = $this->servicio();
+
+        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'tipo_envase_primario');
+        $this->assertFalse($this->almacen->enArchivo());
+    }
+
+    public function test_changing_an_approved_presentation_asks_for_the_package_type_again(): void
+    {
+        config(['presentaciones' => ['version' => '1.0.0', 'entornos' => [self::IDENTIDAD + ['productos' => [7 => [
+            'id_forma_farmaceutica' => 3, 'id_unidad_base' => 1, 'tipo_envase_primario' => 'tableta', 'presentaciones' => [
+                12 => ['operaciones' => ['compra'], 'permite_fraccionamiento' => true, 'factor_conversion_base' => '10', 'id_unidad_fraccionamiento' => 1],
+            ],
+        ]]]]]]);
+        $datos = $this->payload() + ['estado' => 'INACTIVO', 'habilitada_compra' => 0, 'habilitada_venta' => 0];
+        $datos['factor_conversion_base'] = '20';
+        $servicio = $this->servicio();
+        $this->rechazar(fn () => $servicio->actualizar('7', '12', $datos), 'tipo_envase_primario');
+
+        $this->esperarTransaccion();
+        $this->servicio()->actualizar('7', '12', $datos + ['tipo_envase_primario' => 'tableta']);
+        $this->assertSame('20', $this->almacen->leer()['entornos'][0]['productos'][7]['presentaciones'][12]['factor_conversion_base']);
+        $this->assertSame('1.0.1', $this->almacen->leer()['version']);
+        $this->assertSame(1, $this->confirmadas);
+    }
+
+    private function esperarTransaccion(): void
+    {
+        $this->connection->shouldReceive('transaction')->once()->andReturnUsing(function (Closure $callback): mixed {
+            $this->profundidad++;
+            try {
+                $resultado = $callback($this->connection);
+                $this->confirmadas++;
+
+                return $resultado;
+            } catch (Throwable $error) {
+                $this->guardadas = [];
+                $this->revertidas++;
+                throw $error;
+            } finally {
+                $this->profundidad--;
+            }
+        });
+    }
+
     private function rechazar(Closure $operacion, string $campo): void
     {
         try {
@@ -199,8 +333,7 @@ class UnidadComercialServicioTest extends TestCase
     /** @param Collection<int, UnidadComercial>|null $unidades */
     private function servicio(?Collection $unidades = null, ?UnidadComercialHistorialService $historial = null, ?Throwable $fallo = null): UnidadComercialAdministracionService
     {
-        $producto = (new Producto)->newFromBuilder(['id_producto' => 7, 'estado' => 'ACTIVO']);
-        $producto->setConnection('sqlite');
+        $producto = $this->producto();
         $unidades ??= $this->unidades();
         $servicio = Mockery::mock(UnidadComercialAdministracionService::class.'[bloquearProducto,bloquearUnidades,persistir]', [
             new ConversionPresentacionService, $historial ?? $this->historial(), $this->app->make(PoliticaPresentacionService::class),
@@ -224,6 +357,14 @@ class UnidadComercialServicioTest extends TestCase
         });
 
         return $servicio;
+    }
+
+    private function producto(): Producto
+    {
+        $producto = (new Producto)->newFromBuilder(['id_producto' => 7, 'estado' => 'ACTIVO', 'id_forma_farmaceutica' => 3]);
+        $producto->setConnection('sqlite');
+
+        return $producto;
     }
 
     /** @param array<int, array{utilizada: bool, existencias_positivas: bool}> $datos */

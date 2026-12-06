@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\UnidadComercial;
 use App\Services\ConversionPresentacionService;
+use App\Services\PoliticaPresentacionAprobacionService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
@@ -57,13 +58,15 @@ class GuardarUnidadComercialRequest extends FormRequest
             }],
         ];
         if ($this->isMethod('POST')) {
-            return $rules + ['estado' => ['prohibited'], 'habilitada_compra' => ['prohibited'], 'habilitada_venta' => ['prohibited']];
+            return $rules + ['estado' => ['prohibited'], 'habilitada_compra' => ['prohibited'], 'habilitada_venta' => ['prohibited'],
+                'tipo_envase_primario' => ['prohibited']];
         }
 
         return $rules + [
             'estado' => ['required', Rule::in([UnidadComercial::ACTIVE_STATUS, UnidadComercial::INACTIVE_STATUS])],
             'habilitada_compra' => ['required', 'boolean'],
             'habilitada_venta' => ['required', 'boolean'],
+            'tipo_envase_primario' => ['nullable', Rule::in(PoliticaPresentacionAprobacionService::ENVASES)],
         ];
     }
 
@@ -76,6 +79,7 @@ class GuardarUnidadComercialRequest extends FormRequest
             'exists' => 'El destino debe existir y pertenecer al producto administrado.',
             'cod_barra.unique' => 'Este código de barras ya pertenece a otra presentación.',
             'estado.in' => 'El estado debe ser ACTIVO o INACTIVO.',
+            'tipo_envase_primario.in' => 'Elige un tipo de envase primario de la lista.',
             'prohibited' => 'Las presentaciones nuevas se registran inactivas y sin habilitaciones comerciales.',
         ];
     }

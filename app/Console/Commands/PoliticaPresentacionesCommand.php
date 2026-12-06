@@ -4,8 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\Producto;
 use App\Models\UnidadComercial;
-use App\Services\PoliticaPresentacionArchivoService;
+use App\Services\PoliticaPresentacionAlmacenService;
+use App\Services\PoliticaPresentacionAprobacionService;
 use Illuminate\Console\Command;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /** Muestra y aprueba la política de presentaciones de esta instalación. Solo lee la base de datos. */
@@ -20,24 +22,27 @@ class PoliticaPresentacionesCommand extends Command
     ];
 
     protected $signature = 'presentaciones:politica
-        {--aprobar : Pregunta por las presentaciones pendientes y escribe config/presentaciones.php}
+        {--aprobar : Pregunta por las presentaciones pendientes y guarda las aprobaciones}
         {--revisar : Con --aprobar, vuelve a preguntar también por las presentaciones ya aprobadas}';
 
     protected $description = 'Muestra y aprueba la política de presentaciones de esta instalación. Solo lee la base de datos.';
 
-    public function handle(PoliticaPresentacionArchivoService $archivo): int
+    public function handle(PoliticaPresentacionAprobacionService $aprobacion, PoliticaPresentacionAlmacenService $almacen): int
     {
         try {
-            $identidad = $archivo->identidad();
-            $politica = $archivo->actual();
-            $revision = $archivo->revisar($politica, $identidad);
+            $identidad = $aprobacion->identidad();
+            $politica = $almacen->leer();
+            $revision = $aprobacion->revisar($politica, $identidad);
         } catch (RuntimeException $error) {
             $this->error($error->getMessage());
 
             return self::FAILURE;
         }
         $this->line('Instalación: '.$identidad['host'].':'.$identidad['port'].' · base '.$identidad['database'].' · server_id '.$identidad['server_id']);
-        $this->line('Archivo: config/presentaciones.php · versión '.$politica['version']);
+        $this->line('Aprobaciones: '.($almacen->enArchivo() ? $almacen->ruta() : 'config/presentaciones.php (hasta la primera aprobación)').' · versión '.$politica['version']);
+        if ($almacen->danado()) {
+            $this->warn('El archivo de aprobaciones está dañado: ninguna presentación queda aprobada hasta restaurarlo desde un respaldo.');
+        }
         $this->mostrar($revision);
 
         if (! $this->option('aprobar')) {
@@ -52,16 +57,11 @@ class PoliticaPresentacionesCommand extends Command
             return self::FAILURE;
         }
 
-        $productos = $archivo->productosAprobados($politica, $identidad);
-        $nombres = ['productos' => [], 'presentaciones' => []];
-        $cambios = 0;
+        $productos = $aprobacion->productosAprobados($politica, $identidad);
+        $cambios = [];
         $preguntados = 0;
         foreach ($revision as $item) {
             $producto = $item['producto'];
-            $nombres['productos'][$producto->getKey()] = $this->nombre($producto);
-            foreach ($item['presentaciones'] as $fila) {
-                $nombres['presentaciones'][$fila['unidad']->getKey()] = $fila['unidad']->nombre;
-            }
             $pendientes = array_filter($item['presentaciones'], static fn (array $fila): bool => $fila['estado'] !== 'aprobada');
             if ($pendientes === [] && ! $this->option('revisar')) {
                 continue;
@@ -75,8 +75,8 @@ class PoliticaPresentacionesCommand extends Command
             }
             $preguntados++;
             $anterior = $productos[$producto->getKey()]['tipo_envase_primario'] ?? null;
-            $envase = $this->choice('Tipo de envase primario', ['omitir', ...PoliticaPresentacionArchivoService::ENVASES],
-                in_array($anterior, PoliticaPresentacionArchivoService::ENVASES, true) ? $anterior : 'omitir');
+            $envase = $this->choice('Tipo de envase primario', ['omitir', ...PoliticaPresentacionAprobacionService::ENVASES],
+                in_array($anterior, PoliticaPresentacionAprobacionService::ENVASES, true) ? $anterior : 'omitir');
             if ($envase === 'omitir') {
                 continue;
             }
@@ -86,49 +86,40 @@ class PoliticaPresentacionesCommand extends Command
                 $respuesta = $this->choice('Operaciones de "'.$unidad->nombre.'" ('.$this->detalle($unidad, $item['presentaciones']).')',
                     array_keys(self::OPERACIONES), $this->opcionActual($fila));
                 if (self::OPERACIONES[$respuesta] !== []) {
-                    $reglas[$unidad->getKey()] = $archivo->reglaPresentacion($unidad, self::OPERACIONES[$respuesta]);
+                    $reglas[$unidad->getKey()] = $aprobacion->reglaPresentacion($unidad, self::OPERACIONES[$respuesta]);
                 }
             }
-            if ($reglas === []) {
-                unset($productos[$producto->getKey()]);
-            } else {
-                $productos[$producto->getKey()] = $archivo->reglaProducto($producto, $item['base'], $envase, $reglas);
-            }
-            $cambios++;
+            $cambios[$producto->getKey()] = $reglas === [] ? null : $aprobacion->reglaProducto($producto, $item['base'], $envase, $reglas);
         }
 
         $this->newLine();
-        if ($cambios === 0) {
+        if ($cambios === []) {
             $this->info($preguntados === 0 ? 'No hay presentaciones pendientes por aprobar. El archivo no cambió.' : 'No aprobaste ningún producto. El archivo no cambió.');
 
             return self::SUCCESS;
         }
-        $nueva = $archivo->construir($politica, $identidad, $productos);
-        if ($nueva['entornos'] === $politica['entornos']) {
+        if ($aprobacion->aplicar($politica, $identidad, $cambios)['entornos'] === $politica['entornos'] && $almacen->enArchivo()) {
             $this->info('Las respuestas coinciden con la política actual. El archivo no cambió.');
 
             return self::SUCCESS;
         }
-        if (! $this->confirm('¿Escribir config/presentaciones.php con la versión '.$nueva['version'].'?', false)) {
+        if (! $this->confirm('¿Guardar estas aprobaciones?', false)) {
             $this->line('Cancelado. El archivo no cambió.');
 
             return self::SUCCESS;
         }
         try {
-            $archivo->escribir($nueva, $nombres);
-        } catch (RuntimeException $error) {
-            $this->error($error->getMessage());
+            $nueva = $almacen->guardar(fn (array $vigente): array => $aprobacion->aplicar($vigente, $identidad, $cambios));
+        } catch (ValidationException $error) {
+            $this->error(implode(' ', $error->validator->errors()->all()));
 
             return self::FAILURE;
         }
 
-        $this->info('Política '.$nueva['version'].' guardada en config/presentaciones.php.');
-        $this->mostrar($archivo->revisar($nueva, $identidad));
+        $this->info('Aprobaciones guardadas (versión '.$nueva['version'].'). Ya se aplican en el sistema.');
+        $this->mostrar($aprobacion->revisar($nueva, $identidad));
         $this->newLine();
         $this->line('Siguiente paso: en Catálogo abre cada presentación aprobada, ponla en ACTIVO y marca "Habilitada para compra" o "Habilitada para venta". La venta además necesita precio.');
-        if ($this->laravel->configurationIsCached()) {
-            $this->warn('Esta instalación usa la configuración en caché ('.$this->laravel->getCachedConfigPath().'). La nueva política no se aplica en la web hasta regenerar esa caché.');
-        }
 
         return self::SUCCESS;
     }

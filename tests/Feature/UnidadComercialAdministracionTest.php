@@ -7,6 +7,7 @@ use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\UnidadComercial;
 use App\Models\User;
+use App\Services\PoliticaPresentacionService;
 use App\Services\ProductoConsultaService;
 use App\Services\UnidadComercialAdministracionService;
 use App\Services\UnidadComercialHistorialService;
@@ -93,10 +94,11 @@ class UnidadComercialAdministracionTest extends TestCase
         $this->actingAs($this->account())->get('/catalogo/productos/7/presentaciones/nueva')->assertOk()
             ->assertViewIs('catalogo.unidades.form')->assertSee('name="_token"', false)
             ->assertSee('name="factor_conversion_base"', false)->assertSee('name="id_unidad_fraccionamiento"', false)
-            ->assertSee('Registrar presentación inactiva')->assertSee('clasificación pendiente')
+            ->assertSee('Registrar presentación inactiva')->assertSee('Después de registrarla, edítala para activarla y habilitarla.')
             ->assertSee('INACTIVO')->assertSee('Deshabilitada')->assertSee('data-product-form', false)
             ->assertDontSee('name="es_unidad_base"', false)->assertDontSee('name="estado"', false)
-            ->assertDontSee('name="habilitada_compra"', false)->assertDontSee('name="habilitada_venta"', false);
+            ->assertDontSee('name="habilitada_compra"', false)->assertDontSee('name="habilitada_venta"', false)
+            ->assertDontSee('name="tipo_envase_primario"', false);
     }
 
     public function test_edit_form_keeps_state_and_commercial_flags_separate_and_locks_history(): void
@@ -108,7 +110,54 @@ class UnidadComercialAdministracionTest extends TestCase
             ->assertSee('name="estado"', false)->assertSee('name="habilitada_compra"', false)->assertSee('name="habilitada_venta"', false);
         $this->assertMatchesRegularExpression('/id="factor_conversion_base"[^>]*readonly/', $response->getContent());
         $this->assertMatchesRegularExpression('/id="id_unidad_fraccionamiento"[^>]*disabled/', $response->getContent());
-        $this->assertStringNotContainsString('value="ACTIVO"', $response->getContent());
+    }
+
+    public function test_edit_form_lets_a_pending_presentation_be_approved_with_its_package_type(): void
+    {
+        $this->productoDevuelto();
+        $this->mock(UnidadComercialHistorialService::class)->shouldReceive('estructuraProtegida')->once()->andReturn(false);
+        $response = $this->actingAs($this->account())->get('/catalogo/productos/7/presentaciones/12/editar')->assertOk()
+            ->assertSee('<option value="ACTIVO" >ACTIVO</option>', false)
+            ->assertSee('<option value="">Elige cómo viene la unidad base</option>', false)
+            ->assertSee('Aprobación: pendiente. Elige el tipo de envase y marca lo que quieras habilitar.')
+            ->assertDontSee('Habilitación comercial pendiente');
+        foreach (['tableta' => 'Tableta', 'capsula' => 'Cápsula', 'ampolla' => 'Ampolla', 'vial' => 'Vial', 'frasco' => 'Frasco', 'tubo' => 'Tubo', 'envase' => 'Otro envase (sobre, bolsa, caja…)'] as $clave => $nombre) {
+            $response->assertSee('<option value="'.$clave.'" >'.$nombre.'</option>', false);
+        }
+        $this->assertDoesNotMatchRegularExpression('/<input id="habilitada_(compra|venta)"[^>]*disabled/', $response->getContent());
+        $this->assertDoesNotMatchRegularExpression('/name="tipo_envase_primario"(?:(?!<\/select>).)*selected/s', $response->getContent());
+    }
+
+    public function test_edit_form_shows_the_approved_package_type_of_the_product(): void
+    {
+        $this->mock(ProductoConsultaService::class)->shouldReceive('detalle')->twice()->with('7')->andReturn($this->producto());
+        $this->mock(UnidadComercialHistorialService::class)->shouldReceive('estructuraProtegida')->once()->andReturn(false);
+        $this->mock(PoliticaPresentacionService::class)->shouldReceive('clasificacion')->andReturnUsing(
+            static fn (Producto $producto, UnidadComercial $unidad): ?array => (string) $unidad->getKey() === '1'
+                ? ['version' => '1.0.2', 'tipo_envase_primario' => 'frasco', 'operaciones' => ['compra', 'venta'], 'permite_fraccionamiento' => false]
+                : null,
+        );
+
+        $this->actingAs($this->account())->get('/catalogo/productos/7/presentaciones/12/editar')->assertOk()
+            ->assertSee('<option value="frasco" selected>Frasco</option>', false)
+            ->assertSee('Aprobación: pendiente.');
+        $this->actingAs($this->account())->get('/catalogo/productos/7/presentaciones/1/editar')->assertOk()
+            ->assertSee('<option value="frasco" selected>Frasco</option>', false)
+            ->assertSee('Aprobación: Frasco · compra y venta · versión 1.0.2.');
+    }
+
+    public function test_the_package_type_is_validated_and_only_sent_when_editing(): void
+    {
+        $datos = $this->payload() + ['estado' => 'ACTIVO', 'habilitada_compra' => '1', 'habilitada_venta' => '0', 'tipo_envase_primario' => 'frasco'];
+        $this->mock(UnidadComercialAdministracionService::class)->shouldReceive('actualizar')->once()
+            ->with('7', '12', $datos)->andReturn($this->unidad());
+        $this->actingAs($this->account())->patch('/catalogo/productos/7/presentaciones/12', $datos)
+            ->assertRedirect(route('catalogo.productos.show', 7))->assertSessionHas('status');
+
+        $this->actingAs($this->account())->patchJson('/catalogo/productos/7/presentaciones/12', ['tipo_envase_primario' => 'caja'] + $datos)
+            ->assertUnprocessable()->assertJsonValidationErrors(['tipo_envase_primario' => 'Elige un tipo de envase primario de la lista.']);
+        $this->actingAs($this->account())->postJson('/catalogo/productos/7/presentaciones', $this->payload() + ['tipo_envase_primario' => 'frasco'])
+            ->assertUnprocessable()->assertJsonValidationErrors('tipo_envase_primario');
     }
 
     public function test_base_edit_form_never_offers_a_different_base_or_editable_factor(): void

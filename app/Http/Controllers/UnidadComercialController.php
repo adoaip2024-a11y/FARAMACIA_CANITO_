@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\GuardarUnidadComercialRequest;
 use App\Models\UnidadComercial;
+use App\Services\PoliticaPresentacionAprobacionService;
 use App\Services\PoliticaPresentacionService;
 use App\Services\ProductoConsultaService;
 use App\Services\UnidadComercialAdministracionService;
@@ -64,6 +65,10 @@ class UnidadComercialController extends Controller
         abort_if($idUnidad !== null && $unidad === null, 404);
         $bases = $producto->unidadesComerciales->where('es_unidad_base', true);
         abort_if($bases->count() !== 1, 409, 'El producto requiere exactamente una unidad base antes de administrar sus presentaciones.');
+        $envase = null;
+        foreach ($producto->unidadesComerciales as $registro) {
+            $envase ??= $this->politica->clasificacion($producto, $registro, $bases->first())['tipo_envase_primario'] ?? null;
+        }
 
         return view('catalogo.unidades.form', [
             'producto' => $producto,
@@ -71,6 +76,8 @@ class UnidadComercialController extends Controller
             'base' => $bases->first(),
             'estructuraProtegida' => $unidad !== null && ($unidad->es_unidad_base || $this->historial->estructuraProtegida($unidad, $producto->unidadesComerciales)),
             'politica' => $unidad === null ? null : $this->politica->clasificacion($producto, $unidad, $bases->first()),
+            'envase' => $envase,
+            'envases' => PoliticaPresentacionAprobacionService::NOMBRES_ENVASE,
         ]);
     }
 
