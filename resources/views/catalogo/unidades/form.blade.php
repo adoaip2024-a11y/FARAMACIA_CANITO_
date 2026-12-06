@@ -13,7 +13,9 @@
             <nav class="catalog-breadcrumb" aria-label="Ruta de navegación"><a href="{{ route('catalogo.productos.index') }}">Catálogo</a><span aria-hidden="true">/</span><a href="{{ route('catalogo.productos.show', $producto) }}">{{ $producto->nombre }}</a><span aria-hidden="true">/</span><span>{{ $editando ? 'Editar presentación' : 'Nueva presentación' }}</span></nav>
             <header class="catalog-heading"><div><p class="catalog-eyebrow">UNIDADES COMERCIALES</p><h1>{{ $editando ? 'Editar presentación' : 'Nueva presentación' }}</h1><p>{{ $producto->nombre }} · Unidad base: {{ $base->nombre }} (factor 1).</p></div></header>
             @if($errors->any())<div class="catalog-alert" role="alert" tabindex="-1" data-product-errors><strong>Revisa el resultado del guardado.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-            <div class="catalog-notice"><strong>Habilitación comercial pendiente</strong><p>Las presentaciones nuevas quedan INACTIVO y sin compra ni venta. El registro completa sus existencias en cero para los lotes del producto, conservando todos los saldos anteriores. No genera movimientos. La habilitación comercial requiere revisión y autorización operativa.</p></div>
+            @unless($editando)
+                <div class="catalog-notice"><strong>Habilitación comercial pendiente</strong><p>Las presentaciones nuevas quedan INACTIVO y sin compra ni venta. El registro completa sus existencias en cero para los lotes del producto, conservando todos los saldos anteriores. No genera movimientos. La habilitación comercial requiere revisión y autorización operativa.</p></div>
+            @endunless
             <form method="POST" action="{{ $editando ? route('catalogo.unidades.update', ['producto' => $producto, 'unidad' => $unidad]) : route('catalogo.unidades.store', $producto) }}" class="catalog-form" data-product-form data-unsaved="{{ $errors->any() ? 'true' : 'false' }}">
                 @csrf
                 @if($editando) @method('PATCH') @endif
@@ -52,16 +54,24 @@
                 <section class="catalog-panel" aria-labelledby="disponibilidad-heading">
                     <h2 id="disponibilidad-heading">Estado y disponibilidad comercial</h2>
                     @if($editando)
+                        @php
+                            $operacionesAprobadas = match ($politica['operaciones'] ?? null) {
+                                ['compra', 'venta'] => 'compra y venta', ['compra'] => 'solo compra', ['venta'] => 'solo venta', default => 'sin compra ni venta',
+                            };
+                        @endphp
                         <div class="catalog-form-grid">
-                            <div class="catalog-field"><label for="estado">Estado *</label><select id="estado" name="estado" required><option value="INACTIVO" @selected($valor('estado', $unidad->estado) === 'INACTIVO')>INACTIVO</option>@if($unidad->estado === 'ACTIVO' || $politica !== null)<option value="ACTIVO" @selected($valor('estado', $unidad->estado) === 'ACTIVO')>ACTIVO</option>@endif</select>@error('estado')<p class="field-error">{{ $message }}</p>@enderror</div>
+                            <div class="catalog-field"><label for="estado">Estado *</label><select id="estado" name="estado" required @error('estado') aria-invalid="true" @enderror><option value="INACTIVO" @selected($valor('estado', $unidad->estado) === 'INACTIVO')>INACTIVO</option><option value="ACTIVO" @selected($valor('estado', $unidad->estado) === 'ACTIVO')>ACTIVO</option></select>@error('estado')<p class="field-error">{{ $message }}</p>@enderror</div>
+                            <div class="catalog-field"><label for="tipo_envase_primario">Tipo de envase primario</label><select id="tipo_envase_primario" name="tipo_envase_primario" aria-describedby="ayuda-envase" @error('tipo_envase_primario') aria-invalid="true" @enderror><option value="">Elige cómo viene la unidad base</option>@foreach($envases as $clave => $nombreEnvase)<option value="{{ $clave }}" @selected($valor('tipo_envase_primario', $envase) === $clave)>{{ $nombreEnvase }}</option>@endforeach</select><p class="catalog-form-help" id="ayuda-envase">Se aplica a todo el producto. Es necesario para activar o habilitar.</p>@error('tipo_envase_primario')<p class="field-error">{{ $message }}</p>@enderror</div>
                             @foreach(['habilitada_compra' => 'Habilitada para compra', 'habilitada_venta' => 'Habilitada para venta'] as $campo => $etiqueta)
-                                <div class="catalog-field"><input type="hidden" name="{{ $campo }}" value="0"><label for="{{ $campo }}"><input id="{{ $campo }}" name="{{ $campo }}" type="checkbox" value="1" @checked((string) $valor($campo, (int) $unidad->{$campo}) === '1') @disabled($politica === null && ! $unidad->{$campo})> {{ $etiqueta }}</label><p class="catalog-form-help">La habilitación requiere una política aprobada y la matriz completa, verificadas al guardar.</p>@error($campo)<p class="field-error">{{ $message }}</p>@enderror</div>
+                                <div class="catalog-field"><input type="hidden" name="{{ $campo }}" value="0"><label class="catalog-check" for="{{ $campo }}"><input id="{{ $campo }}" name="{{ $campo }}" type="checkbox" value="1" @checked((string) $valor($campo, (int) $unidad->{$campo}) === '1')> {{ $etiqueta }}</label>@error($campo)<p class="field-error">{{ $message }}</p>@enderror</div>
                             @endforeach
                         </div>
+                        <p class="catalog-form-help">Al guardar, el sistema aprueba esta presentación con el tipo de envase elegido y comprueba sus existencias. Para vender necesita precio.</p>
+                        <p class="catalog-form-help" data-approval-status>Aprobación: {{ $politica === null ? 'pendiente. Elige el tipo de envase y marca lo que quieras habilitar.' : $envases[$politica['tipo_envase_primario']].' · '.$operacionesAprobadas.' · versión '.$politica['version'].'.' }}</p>
                     @else
                         <dl class="catalog-info-grid"><div><dt>Estado inicial</dt><dd>INACTIVO</dd></div><div><dt>Compra</dt><dd>Deshabilitada</dd></div><div><dt>Venta</dt><dd>Deshabilitada</dd></div></dl>
+                        <p class="catalog-form-help">Después de registrarla, edítala para activarla y habilitarla.</p>
                     @endif
-                    <p class="catalog-form-help">Política: {{ $politica === null ? 'clasificación pendiente de aprobación' : 'versión '.$politica['version'].' · envase primario '.$politica['tipo_envase_primario'] }}.</p>
                 </section>
                 <div class="catalog-form-footer"><p data-product-form-status role="status" aria-live="polite">Sin cambios pendientes</p><div><a class="catalog-button-secondary" href="{{ route('catalogo.productos.show', $producto) }}">Cancelar</a><button class="catalog-button" type="submit" data-product-submit>{{ $editando ? 'Guardar presentación' : 'Registrar presentación inactiva' }}</button></div></div>
             </form>

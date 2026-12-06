@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Models\Producto;
 use App\Models\UnidadComercial;
+use Closure;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class UnidadComercialAdministracionService
 {
@@ -33,7 +35,12 @@ class UnidadComercialAdministracionService
         return $this->guardar($idProducto, $idUnidad, $datos);
     }
 
-    /** @param array<string, mixed> $datos */
+    /**
+     * Al activar o habilitar con un tipo de envase elegido, la aprobación de la presentación se registra en el mismo guardado:
+     * primero se valida como si ya estuviera aprobada y, si todo es correcto, se guarda antes de confirmar la transacción.
+     *
+     * @param  array<string, mixed>  $datos
+     */
     private function guardar(int|string $idProducto, int|string|null $idUnidad, array $datos): UnidadComercial
     {
         $connection = (new Producto)->getConnection();
@@ -57,18 +64,27 @@ class UnidadComercialAdministracionService
                     $propuesta->habilitada_venta = false;
                 } else {
                     $propuesta->fill(Arr::only($datos, ['estado', 'habilitada_compra', 'habilitada_venta']));
-                    $this->historial->validarCambios($producto, $actual, $propuesta, $unidades);
                 }
-                $this->validarPrecio($propuesta);
-                $instantanea = $unidades->filter(static fn (UnidadComercial $unidad): bool => $actual === null || (string) $unidad->getKey() !== (string) $actual->getKey())->push($propuesta);
-                $this->conversiones->validarCadena($producto, $instantanea);
-                $this->validarDestinosActivos($instantanea);
-                $base = $instantanea->firstWhere('es_unidad_base', true);
-                if ($actual !== null && $this->politica->clasificacion($producto, $actual, $base) !== null
-                    && $this->politica->clasificacion($producto, $propuesta, $base) === null) {
-                    throw ValidationException::withMessages(['politica' => 'El cambio requiere revisar y versionar la política aprobada de esta presentación.']);
-                }
+                $aprobacion = $actual === null ? null : $this->aprobacion($producto, $actual, $propuesta, $unidades, $datos['tipo_envase_primario'] ?? null);
+                $validar = function () use ($producto, $actual, $propuesta, $unidades): void {
+                    if ($actual !== null) {
+                        $this->historial->validarCambios($producto, $actual, $propuesta, $unidades);
+                    }
+                    $this->validarPrecio($propuesta);
+                    $instantanea = $unidades->filter(static fn (UnidadComercial $unidad): bool => $actual === null || (string) $unidad->getKey() !== (string) $actual->getKey())->push($propuesta);
+                    $this->conversiones->validarCadena($producto, $instantanea);
+                    $this->validarDestinosActivos($instantanea);
+                    $base = $instantanea->firstWhere('es_unidad_base', true);
+                    if ($actual !== null && $this->politica->clasificacion($producto, $actual, $base) !== null
+                        && $this->politica->clasificacion($producto, $propuesta, $base) === null) {
+                        throw ValidationException::withMessages(['tipo_envase_primario' => 'Este cambio invalida la aprobación de la presentación. Elige su tipo de envase primario para volver a aprobarla.']);
+                    }
+                };
+                $aprobacion === null ? $validar() : $this->almacen()->simular($aprobacion, $validar);
                 $this->persistir($propuesta);
+                if ($aprobacion !== null) {
+                    $this->almacen()->guardar($aprobacion);
+                }
 
                 return $propuesta;
             });
@@ -80,6 +96,42 @@ class UnidadComercialAdministracionService
         } catch (DomainException $exception) {
             throw ValidationException::withMessages(['id_unidad_fraccionamiento' => $exception->getMessage()]);
         }
+    }
+
+    /**
+     * Cambio de aprobación que pide el formulario, o null si no corresponde.
+     * Conserva las operaciones ya aprobadas y suma las que se habilitan ahora.
+     *
+     * @param  Collection<int, UnidadComercial>  $unidades
+     */
+    private function aprobacion(Producto $producto, UnidadComercial $actual, UnidadComercial $propuesta, Collection $unidades, mixed $envase): ?Closure
+    {
+        if (! is_string($envase) || $envase === '') {
+            return null;
+        }
+        $base = $propuesta->es_unidad_base ? $propuesta : $unidades->first(static fn (UnidadComercial $unidad): bool => (bool) $unidad->es_unidad_base);
+        $actualBase = $actual->es_unidad_base ? $actual : $base;
+        $previa = $actualBase === null ? null : $this->politica->clasificacion($producto, $actual, $actualBase);
+        $comercial = $propuesta->estado === UnidadComercial::ACTIVE_STATUS || $propuesta->habilitada_compra || $propuesta->habilitada_venta;
+        if ($base === null || (! $comercial && $previa === null)) {
+            return null;
+        }
+        $operaciones = array_values(array_unique([
+            ...($previa['operaciones'] ?? []),
+            ...($propuesta->habilitada_compra ? ['compra'] : []),
+            ...($propuesta->habilitada_venta ? ['venta'] : []),
+        ]));
+
+        try {
+            return app(PoliticaPresentacionAprobacionService::class)->cambioPresentacion($producto, $base, $propuesta, $envase, $operaciones);
+        } catch (RuntimeException $error) {
+            throw ValidationException::withMessages(['tipo_envase_primario' => $error->getMessage()]);
+        }
+    }
+
+    private function almacen(): PoliticaPresentacionAlmacenService
+    {
+        return app(PoliticaPresentacionAlmacenService::class);
     }
 
     protected function bloquearProducto(string $connection, int|string $idProducto): Producto

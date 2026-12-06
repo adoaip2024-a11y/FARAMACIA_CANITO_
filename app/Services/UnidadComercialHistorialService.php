@@ -66,11 +66,14 @@ class UnidadComercialHistorialService
                     break;
                 }
             }
+            if ($producto->estado !== Producto::ACTIVE_STATUS) {
+                throw ValidationException::withMessages(['estado' => 'Para activar o habilitar una presentación, primero activa el producto.']);
+            }
             $regla = $base === null ? null : app(PoliticaPresentacionService::class)->clasificacion($producto, $propuesta, $base);
-            if ($producto->estado !== Producto::ACTIVE_STATUS || $regla === null
+            if ($regla === null
                 || ($propuesta->habilitada_compra && ! in_array('compra', $regla['operaciones'], true))
                 || ($propuesta->habilitada_venta && ! in_array('venta', $regla['operaciones'], true))) {
-                throw ValidationException::withMessages(['estado' => 'La habilitación explícita requiere un producto activo y una política aprobada para cada operación solicitada.']);
+                throw ValidationException::withMessages(['tipo_envase_primario' => 'Para activar o habilitar, elige el tipo de envase primario: así el sistema aprueba la presentación al guardar.']);
             }
             app(InventarioMatrizService::class)->verificarCompleta($producto, true);
         }

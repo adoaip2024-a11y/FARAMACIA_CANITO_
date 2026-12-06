@@ -2,6 +2,7 @@
 
 /**
  * Política versionada: sin aprobaciones implícitas ni identificadores copiados entre entornos.
+ * Cada entorno se aprueba con sus ID reales mediante: php artisan presentaciones:politica --aprobar
  *
  * @var array{version: string, entornos: list<array{
  *     host: string, port: int, database: string, server_id: int,
