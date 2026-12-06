@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\CatalogoAuxiliarController;
 use App\Http\Controllers\CatalogoFarmaceuticoController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EstanteController;
@@ -41,6 +42,17 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/', [VentaController::class, 'store'])->name('store');
         Route::get('/{venta}', [VentaController::class, 'show'])->whereNumber('venta')->name('show');
     });
+
+    Route::prefix('ventas/clientes/administrar')->name('ventas.clientes.admin.')->middleware(['active.account', 'administrator'])
+        ->controller(ClienteController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/nuevo', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{cliente}', 'show')->whereNumber('cliente')->name('show');
+            Route::get('/{cliente}/editar', 'edit')->whereNumber('cliente')->name('edit');
+            Route::patch('/{cliente}', 'update')->whereNumber('cliente')->name('update');
+            Route::delete('/{cliente}', 'destroy')->whereNumber('cliente')->name('destroy');
+        });
 
     Route::prefix('compras')->name('compras.')->middleware(['active.account', 'administrator'])->group(function (): void {
         Route::get('/', [CompraController::class, 'index'])->name('index');
