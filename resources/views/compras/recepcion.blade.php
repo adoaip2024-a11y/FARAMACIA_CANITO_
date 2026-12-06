@@ -4,6 +4,7 @@
         <nav class="catalog-breadcrumb"><a href="{{ route('compras.show',$compra) }}">Compra {{ $compra->nro_documento }}</a><span>/</span><span>Recepción completa</span></nav>
         <header class="catalog-heading"><div><p class="catalog-eyebrow">ENTREGA ÚNICA DEL PROVEEDOR</p><h1>Recibir mercancía</h1><p>Asigna toda la cantidad de cada detalle a uno o varios lotes. No se admiten recepciones parciales.</p></div></header>
         @include('inventario.avisos')
+        @if($posiciones === [])<div class="catalog-notice" role="status"><strong>No hay posiciones registradas</strong><p>Cada lote recibido necesita una posición. @if(\Illuminate\Support\Facades\Route::has('inventario.ubicaciones.index'))<a class="catalog-link" href="{{ route('inventario.ubicaciones.index') }}">Registra las ubicaciones</a> y vuelve a esta recepción.@else Registra las ubicaciones y vuelve a esta recepción.@endif</p></div>@endif
         <form method="POST" action="{{ route('compras.recepcion.store',$compra) }}" class="catalog-form" data-product-form data-reception-form data-unsaved="{{ $errors->any() ? 'true':'false' }}">@csrf
             @foreach($compra->detalles as $indice=>$detalle)
                 @php $lotesPrevios=$porDetalle[(string)$detalle->getKey()] ?? [[]]; if($lotesPrevios===[]){$lotesPrevios=[[]];} @endphp

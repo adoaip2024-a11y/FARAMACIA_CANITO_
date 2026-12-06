@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Lote;
+use App\Models\Posicion;
 use App\Models\Producto;
 use App\Support\BusquedaLiteral;
 use Brick\Math\BigInteger;
@@ -153,8 +154,19 @@ class InventarioConsultaService
         return compact('movimiento', 'detalles', 'equivalencias');
     }
 
+    /**
+     * Posiciones disponibles para ubicar lotes, ordenadas por estante, fila y posición.
+     *
+     * @return list<object{id_posicion: int, codigo: string, descripcion: ?string, fila_codigo: string, estante_codigo: string, etiqueta: string}>
+     */
     public function posiciones(): array
     {
-        return (new Producto)->getConnection()->table('posicion')->orderBy('codigo')->orderBy('id_posicion')->get(['id_posicion', 'codigo', 'descripcion'])->all();
+        return (new Producto)->getConnection()->table('posicion as p')
+            ->join('fila as f', 'f.id_fila', '=', 'p.id_fila')->join('estante as e', 'e.id_estante', '=', 'f.id_estante')
+            ->orderBy('e.codigo')->orderBy('e.id_estante')->orderBy('f.codigo')->orderBy('f.id_fila')->orderBy('p.codigo')->orderBy('p.id_posicion')
+            ->get(['p.id_posicion', 'p.codigo', 'p.descripcion', 'f.codigo as fila_codigo', 'e.codigo as estante_codigo'])
+            ->each(static function (object $posicion): void {
+                $posicion->etiqueta = Posicion::etiqueta($posicion->estante_codigo, $posicion->fila_codigo, $posicion->codigo);
+            })->all();
     }
 }

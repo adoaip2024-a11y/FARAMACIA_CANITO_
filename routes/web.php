@@ -6,7 +6,10 @@ use App\Http\Controllers\CatalogoFarmaceuticoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EstanteController;
+use App\Http\Controllers\FilaController;
 use App\Http\Controllers\InventarioController;
+use App\Http\Controllers\PosicionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\UnidadComercialController;
@@ -67,6 +70,26 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/productos/{producto}/ajustes', [InventarioController::class, 'ajuste'])->whereNumber('producto')->name('ajustes.store');
         Route::post('/productos/{producto}/salidas-fifo', [InventarioController::class, 'salida'])->whereNumber('producto')->name('salidas.store');
         Route::post('/productos/{producto}/aperturas', [InventarioController::class, 'apertura'])->whereNumber('producto')->name('aperturas.store');
+    });
+
+    Route::prefix('inventario/ubicaciones')->name('inventario.ubicaciones.')->middleware(['active.account', 'administrator'])->group(function (): void {
+        Route::get('/', [EstanteController::class, 'index'])->name('index');
+        Route::get('/estantes/nuevo', [EstanteController::class, 'create'])->name('estantes.create');
+        Route::post('/estantes', [EstanteController::class, 'store'])->name('estantes.store');
+        Route::get('/estantes/{estante}', [EstanteController::class, 'show'])->whereNumber('estante')->name('estantes.show');
+        Route::get('/estantes/{estante}/editar', [EstanteController::class, 'edit'])->whereNumber('estante')->name('estantes.edit');
+        Route::patch('/estantes/{estante}', [EstanteController::class, 'update'])->whereNumber('estante')->name('estantes.update');
+        Route::delete('/estantes/{estante}', [EstanteController::class, 'destroy'])->whereNumber('estante')->name('estantes.destroy');
+        Route::get('/estantes/{estante}/filas/nueva', [FilaController::class, 'create'])->whereNumber('estante')->name('filas.create');
+        Route::post('/estantes/{estante}/filas', [FilaController::class, 'store'])->whereNumber('estante')->name('filas.store');
+        Route::get('/estantes/{estante}/filas/{fila}/editar', [FilaController::class, 'edit'])->whereNumber(['estante', 'fila'])->name('filas.edit');
+        Route::patch('/estantes/{estante}/filas/{fila}', [FilaController::class, 'update'])->whereNumber(['estante', 'fila'])->name('filas.update');
+        Route::delete('/estantes/{estante}/filas/{fila}', [FilaController::class, 'destroy'])->whereNumber(['estante', 'fila'])->name('filas.destroy');
+        Route::get('/estantes/{estante}/filas/{fila}/posiciones/nueva', [PosicionController::class, 'create'])->whereNumber(['estante', 'fila'])->name('posiciones.create');
+        Route::post('/estantes/{estante}/filas/{fila}/posiciones', [PosicionController::class, 'store'])->whereNumber(['estante', 'fila'])->name('posiciones.store');
+        Route::get('/estantes/{estante}/filas/{fila}/posiciones/{posicion}/editar', [PosicionController::class, 'edit'])->whereNumber(['estante', 'fila', 'posicion'])->name('posiciones.edit');
+        Route::patch('/estantes/{estante}/filas/{fila}/posiciones/{posicion}', [PosicionController::class, 'update'])->whereNumber(['estante', 'fila', 'posicion'])->name('posiciones.update');
+        Route::delete('/estantes/{estante}/filas/{fila}/posiciones/{posicion}', [PosicionController::class, 'destroy'])->whereNumber(['estante', 'fila', 'posicion'])->name('posiciones.destroy');
     });
 
     Route::prefix('catalogo/categorias/administrar')->name('catalogo.categorias.admin.')
