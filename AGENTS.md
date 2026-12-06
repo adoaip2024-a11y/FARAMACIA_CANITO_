@@ -1,6 +1,6 @@
 # Farmacia Canito: instrucciones del proyecto
 
-Leer primero `README.md` y `docs/ESTADO_PROYECTO.md`, además de los documentos de arquitectura, decisiones, base de datos y recuperación. Estas instrucciones complementan las guías Laravel existentes; una autorización explícita del usuario define el alcance de cada etapa.
+Lee `README.md` y `docs/ESTADO_PROYECTO.md` al empezar. Consulta `docs/ARQUITECTURA.md`, `docs/DECISIONES_TECNICAS.md`, `docs/BASE_DE_DATOS.md` y `docs/RECUPERACION.md` antes de intervenir en su ámbito. La autorización vigente del propietario define el alcance de cada tarea.
 
 ## Seguridad y continuidad
 
@@ -11,7 +11,8 @@ Leer primero `README.md` y `docs/ESTADO_PROYECTO.md`, además de los documentos 
 - `composer setup` ejecuta migración/seed y cambia la clave; `composer test` limpia configuración. No usarlos como comandos de verificación rutinaria. Preferir inspección o PHPUnit aislado, con alcance y entorno previamente comprobados.
 - No limpiar ni reconstruir cachés indiscriminadamente. Respaldar y verificar la caché concreta antes de cualquier activación autorizada. No reiniciar XAMPP ni abrir puertos para resolver un error sin aprobación.
 - Los respaldos SQL, `.env`, DPAPI, credenciales, logs, bases SQLite y evidencias con datos privados nunca se publican. Revisar nombres y contenidos antes de seleccionar archivos para Git; nunca imprimir secretos.
-- El repositorio central indicado es `https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_.git`. La base local del 2026-12-05 usa `main` y `v0.1.0-base`, con `origin` configurado y sin publicación. La lectura remota requiere autenticación; no dar por existentes ramas, commits o protecciones remotas hasta comprobarlos. Preservar cualquier historial remoto antes de integrar esta base local.
+- El repositorio oficial es `https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_.git`. `main` conserva `v0.1.0-base` (`d263c0f`). `feature/catalogos-clientes` contiene Categorías (`78b8bcc`) y `feature/catalogos-farmaceuticos` continúa con Formas farmacéuticas y Unidades de medida (`b1ec23a`). `v0.2.0-catalogos` identifica el avance con su documentación.
+- Antes de transferir ramas, etiquetas o commits, verificar la URL efectiva, la visibilidad privada del repositorio en GitHub y las referencias remotas. Requiere autorización para publicar o integrar. Usar el gestor de credenciales, revisar los objetos salientes y conservar el historial.
 - `.gitignore` excluye credenciales, datos, respaldos, evidencias y metadatos operativos privados. Solo las dos plantillas SQL de infraestructura revisadas son excepciones. Los datos del seeder inicial y de su prueba son ficticios; no ejecutarlos para alterar al administrador existente.
 - Conservar el historial remoto. Proponer ramas `feature/...`, commits pequeños, pull requests y tags de versiones verificadas. No ejecutar force push, reset destructivo, borrados de ramas ni `git add .`; un push necesita revisión del inventario y autorización.
 - Distinguir implementación, activación web y configuración comercial. Un modelo, endpoint JSON o factory no es un CRUD terminado. Una pantalla renderizada no demuestra que pueda completarse una compra o una venta.
@@ -21,7 +22,11 @@ Leer primero `README.md` y `docs/ESTADO_PROYECTO.md`, además de los documentos 
 
 ## Estado que el siguiente asistente debe conocer
 
-Productos y proveedores tienen formularios y servicios. Clientes solo tiene búsqueda/selección para ventas y resolución del cliente genérico. Categorías tiene seis rutas administrativas en fuente, pendientes de activación de caché. Formas farmacéuticas y medidas tienen consultas, no administración web. La política comercial de presentaciones revisada está vacía. Ver la matriz y el plan en `docs/ESTADO_PROYECTO.md` antes de corregir código.
+XAMPP sirve el avance funcional `b1ec23a` con 63 rutas en caché. Categorías tiene administración activa y se comprobó con una sesión administrativa existente. Formas farmacéuticas y medidas tienen administración activa, validación de guardados en MariaDB desechable y vistas comprobadas en la instalación. El recorrido web autenticado de esos formularios y de productos sigue pendiente.
+
+Productos, presentaciones, proveedores, compras, inventario y ventas tienen servicios y pantallas. El selector de ventas busca clientes y resuelve el cliente genérico. La administración de clientes sigue pendiente. Para mejoras de producto, usar las relaciones y catálogos existentes y revisar por separado el precio de venta en `unidad_comercial`, el costo en `detalle_compra` y la política de habilitación. Consultar la matriz y prioridades en `docs/ESTADO_PROYECTO.md`.
+
+Para otro asistente, partir de la etiqueta `v0.2.0-catalogos` o de su commit en la rama publicada una vez verificados en GitHub. Crear una rama para la siguiente tarea autorizada. Conservar `main`, resolver correcciones con commits pequeños, probar en un entorno aislado y registrar resultados comprobados y limitaciones concretas.
 
 No iniciar MariaDB 3316/3317, el servidor 8000 ni un visor de evidencias por rutina. No modificar las bases de recuperación o pruebas anteriores.
 

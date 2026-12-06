@@ -1,93 +1,61 @@
 # Farmacia Canito
 
-Sistema local de una farmacia y un local, desarrollado con Laravel, PHP y MariaDB. Este documento refleja la revisión del **5 de diciembre de 2026**; no acredita una nueva prueba sobre datos de producción.
+Sistema para gestionar una farmacia con un solo local. Reúne el catálogo de productos y presentaciones, las compras y recepciones, el inventario por lote y las ventas con sus pagos. La trazabilidad abarca desde el documento del proveedor hasta el movimiento que descuenta existencias al vender.
 
-Repositorio central indicado por el propietario: [adoaip2024-a11y/FARAMACIA_CANITO_](https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_). Se conserva exactamente ese nombre. La versión base local usa la rama `main` y la etiqueta `v0.1.0-base`. `origin` está configurado; la autenticación y el historial remoto siguen pendientes de comprobar. **No se ha publicado en GitHub.**
+El repositorio oficial es [adoaip2024-a11y/FARAMACIA_CANITO_](https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_). `main` conserva la base `v0.1.0-base` (`d263c0f`). El avance `v0.2.0-catalogos` reúne Categorías, Formas farmacéuticas y Unidades de medida, con `b1ec23a` como último commit funcional y la documentación de continuidad en `feature/catalogos-farmaceuticos`. La publicación de estas referencias requiere verificar que el repositorio de destino sea privado.
 
-## Antes de continuar
+## Iniciar la instalación existente
 
-1. Leer `AGENTS.md` y los documentos de `docs/`.
-2. Diferenciar código implementado, rutas activadas y operación comercial configurada. Son estados diferentes.
-3. No ejecutar comandos de instalación, migración, seed, caché o pruebas contra producción por iniciativa propia.
-4. No copiar credenciales, respaldos, sesiones, logs ni evidencias privadas al repositorio.
+1. En Windows, abre el Panel de Control de XAMPP e inicia Apache y MySQL si están detenidos. La instalación usa los servicios originales de XAMPP en los puertos 80 y 3306.
+2. Abre [Farmacia Canito](http://127.0.0.1/farmacia/public/login) e inicia sesión con tu cuenta administrativa. El directorio de esta instalación es `D:\xampp\htdocs\farmacia`. La aplicación comprueba que usuario, empleado y rol estén activos.
+3. En **Catálogo**, abre **Categorías**, **Formas farmacéuticas** o **Unidades de medida**. Para registrar un producto, completa esos catálogos y abre **Productos → Nuevo producto**. El alta exige categoría activa, forma, medida y la definición de una unidad base.
+4. Si Apache o MariaDB presentan un error, registra el servicio y el mensaje e identifica la instancia antes de actuar. Si Farmacia devuelve HTTP 503, comprueba si existe un mantenimiento autorizado y consulta [Recuperación](docs/RECUPERACION.md).
 
-## Documentación
+La caché activa de XAMPP se verificó con **63 rutas** y el commit funcional `b1ec23a`. Categorías se comprobó con una sesión administrativa. Formas, medidas y el alta de producto se probaron con persistencia en una base desechable y se verificaron las vistas activas con consultas de lectura. La última visita desde el navegador habitual llegó al login. Queda pendiente el recorrido autenticado de esos formularios con el propietario. Consulta [Estado del proyecto](docs/ESTADO_PROYECTO.md) para distinguir la activación de la operación comercial completa.
 
-- [Arquitectura](docs/ARQUITECTURA.md): capas, módulos y dependencias.
-- [Estado y auditoría funcional](docs/ESTADO_PROYECTO.md): matriz de funcionalidades, pruebas y plan priorizado.
-- [Decisiones técnicas](docs/DECISIONES_TECNICAS.md): reglas aprobadas que deben preservarse.
-- [Base de datos](docs/BASE_DE_DATOS.md): 37 tablas, atributos y relaciones del esquema validado.
-- [Recuperación y versionado](docs/RECUPERACION.md): GitHub, exclusiones, reversión y recuperación de datos.
+## Arquitectura y datos
 
-## Entorno y versiones verificadas
+- Laravel **13.38.0** y PHP **8.3** en la instalación verificada. Vistas Blade, JavaScript y CSS compilados con Vite 8 y Tailwind 4.
+- MariaDB **10.11.16**. El esquema validado contiene **37 tablas**, **37 PK**, **42 FK**, **27 UNIQUE** además de las PK y **118 CHECK**. El historial conserva **41 migraciones**.
+- La existencia se controla por lote y presentación. La unidad base tiene factor 1. El código de barras y el precio de venta pertenecen a `unidad_comercial`. El costo de adquisición se registra en `detalle_compra`.
+- Compras recibe mercancía de forma completa en una operación transaccional. Ventas asigna por FEFO, comprueba elegibilidad comercial y registra los pagos y las salidas en una transacción. Las reglas detalladas están en la documentación técnica.
 
-- PHP 8.3; Laravel instalado **13.38.0** y PHPUnit **12.5.40**.
-- MariaDB validada **10.11.16**.
-- Node local observado **24.22.3** y pnpm **11.25.0**; conservar `pnpm-lock.yaml` y revisar compatibilidad antes de instalar en otro equipo.
-- Blade, JavaScript y CSS compilados mediante Vite 8 y Tailwind 4, según `package.json`.
-- Los requisitos de `composer.json` son rangos; `composer.lock` conserva las versiones PHP exactas.
+| Documento | Contenido |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Alcance, seguridad y punto de partida para otro asistente |
+| [Arquitectura](docs/ARQUITECTURA.md) | Capas, módulos, rutas, servicios y despliegue |
+| [Estado del proyecto](docs/ESTADO_PROYECTO.md) | Implementación, evidencias, pendientes y criterios de aceptación |
+| [Decisiones técnicas](docs/DECISIONES_TECNICAS.md) | Reglas de negocio que se deben conservar |
+| [Base de datos](docs/BASE_DE_DATOS.md) | Diccionario de las 37 tablas y sus relaciones |
+| [Recuperación](docs/RECUPERACION.md) | Versionado, verificación del remoto, reversión y respaldos |
 
-## Instalación segura en otro entorno
+## Continuar con otro asistente
 
-El arranque actual está adaptado a XAMPP en Windows y a un perfil privado fuera del directorio web. **Clonar los archivos todavía no garantiza un arranque portable.** `CanitoProductionApplicationProfile` fija el servidor local de producción y rechaza perfiles alternativos. Su adaptación para desarrollo requiere una tarea aprobada; no sustituirlo por credenciales reales compartidas.
+Lee primero `AGENTS.md`. Si ya tienes el repositorio local, trabaja con sus ramas en el directorio autorizado. Desde otro equipo, cuando la etiqueta esté disponible y tengas acceso al repositorio privado, autentícate con Git Credential Manager y usa una carpeta de desarrollo separada de cualquier instalación en uso.
 
-Antes de instalar: confirmar la URL y acceso de GitHub, una rama de trabajo y un entorno independiente. No instalar sobre `D:\xampp\htdocs\farmacia` ni sobre una base existente sin aprobación.
+```powershell
+git clone https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_.git Farmacia-Canito-dev
+Set-Location Farmacia-Canito-dev
+git switch -c feature/mejoras-productos v0.2.0-catalogos
+git status --short --branch
+```
 
-En un clon nuevo y aislado, solo después de revisar la rama:
+`feature/mejoras-productos` es un ejemplo para la siguiente tarea autorizada. Las ramas `feature/catalogos-clientes` y `feature/catalogos-farmaceuticos` conservan la historia funcional. La rama `main` se integra mediante un PR revisado.
+
+En el clon de desarrollo, con PHP 8.3, Composer y Node disponibles, instala las dependencias sin ejecutar sus scripts de configuración:
 
 ```powershell
 composer install --no-scripts --no-interaction
 pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-Estos comandos preparan dependencias; **no inicializan el sistema ni la base**. Revisar separadamente el perfil aislado, las extensiones PHP, las credenciales locales y la ejecución autorizada de scripts de instalación. No copiar `.env` ni los perfiles privados de XAMPP al clon.
+Las versiones de Node y pnpm observadas en XAMPP fueron **24.22.3** y **11.25.0**. Usa los archivos de bloqueo. Para compilar en el clon cuando sea necesario, ejecuta `pnpm run build`. `public/build`, `vendor` y `node_modules` se generan localmente.
 
-La plantilla y el seeder inicial contienen datos ficticios, no las credenciales ni los datos del administrador real. El seeder no debe ejecutarse sobre una instalación existente. Los informes operativos, el manifiesto de archivos privados y los respaldos permanecen fuera de Git; algunos auxiliares de operación los requieren como entradas locales verificadas.
+El arranque web actual está adaptado a Windows/XAMPP y requiere un perfil de conexión privado que permanece fuera del repositorio. Un clon sirve para leer el código y ejecutar pruebas aisladas. Para iniciar Laravel desde el navegador en otro equipo se necesita configurar y aprobar un perfil de desarrollo independiente. Mantén los archivos y datos de producción fuera del clon.
 
-Para compilar recursos, una vez preparado el entorno independiente:
+## Pruebas y cambios
 
-```powershell
-pnpm run build
-```
-
-`public/build` se genera: no equivale al código fuente ni debe copiarse desde evidencias privadas.
-
-### Comandos que requieren revisión previa
-
-- `composer setup` ejecuta, entre otras acciones, `key:generate` y `migrate --seed --force`.
-- `composer test` ejecuta primero `config:clear`.
-- `composer install` sin `--no-scripts` puede ejecutar Artisan durante `post-autoload-dump`.
-- No ejecutar `migrate`, `migrate:fresh`, `db:seed`, `rollback`, `route:cache`, `config:clear` o `optimize:clear` por rutina en la instalación actual.
-- Las 41 migraciones existentes y los archivos protegidos deben conservar sus bytes y verificaciones; no reformatearlos.
-
-## Ejecución local existente
-
-URL configurada: `http://localhost/farmacia/public/login`. Las operaciones son administrativas; se requiere usuario, empleado y rol activos. El acceso HTTP local escribe metadatos normales de sesión porque el driver es `database`; por ello no se debe visitar la aplicación durante una auditoría que prohíba todas las escrituras SQL.
-
-No iniciar el puerto 8000 ni modificar servicios, firewall o configuración de XAMPP sin autorización. No se comprobó HTTP de producción en esta auditoría.
-
-## Pruebas
-
-Las pruebas ordinarias usan PHPUnit y SQLite temporal. Los ejecutores de persistencia son otra categoría: exigen autorización, una base nueva y la identidad de MariaDB 3317 con `read_only=1`. Nunca ejecutar esos auxiliares simplemente para comprobar que el clon funciona.
-
-Después de revisar `phpunit.xml`, el perfil y las restricciones vigentes, ejecutar solo los archivos relevantes, por ejemplo:
-
-```powershell
-php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Unit/CategoriaConsultasTest.php
-```
-
-Esta auditoría solo listó rutas mediante un proceso aislado de Artisan; no repitió suites con escrituras. Las evidencias anteriores se identifican en el estado del proyecto.
-
-## Módulos y pendientes principales
-
-Existen código y pantallas de productos, presentaciones, inventario, proveedores, compras/recepción y ventas/pagos. Clientes tiene búsqueda y selección, **no CRUD completo**. Categorías tiene administración implementada y validada en una copia, pero sus seis rutas no están en la caché activa. Formas farmacéuticas y medidas tienen consultas JSON y modelos, **no formularios de administración**.
-
-La política de presentaciones no tiene entornos aprobados en el código ni en la configuración cacheada revisada. Esto bloquea la clasificación necesaria para compras y ventas. No habilitar presentaciones indiscriminadamente para superar ese control.
-
-Consultar la auditoría detallada antes de declarar un módulo disponible para operar.
-
-## Publicación y recuperación
-
-La base recuperable local se identifica mediante `main` y `v0.1.0-base`; esta etiqueta no certifica la configuración comercial ni una publicación remota. Continuar en ramas `feature/<funcionalidad>`, con pull requests y tags de versiones verificadas. No ejecutar `git add .`, force push ni borrados de historial. Antes de publicar, autenticar GitHub, revisar su historial y obtener autorización para el inventario que se enviará. Si existe historia remota diferente, integrarla en un clon separado sin sobrescribirla.
-
-Un revert de código no revierte datos ni operaciones DDL. Ver `docs/RECUPERACION.md`.
+- Usa PHPUnit con el entorno `testing` y SQLite en memoria para pruebas ordinarias. Comprueba `phpunit.xml` y la configuración efectiva antes de ejecutarlas. Los casos de persistencia en MariaDB requieren una base desechable autorizada.
+- `composer setup` puede generar una clave, migrar y sembrar. `composer test` limpia la caché de configuración. Ejecuta la prueba específica con PHPUnit en el entorno aislado. Conserva las **41 migraciones** y prepara las activaciones de rutas como operaciones autorizadas aparte.
+- Antes de cada commit revisa el diff. Mantén fuera de Git `.env`, credenciales, respaldos, bases reales, sesiones, logs, DPAPI, dependencias y temporales.
+- Recupera código mediante `git revert` en una rama revisada. La base de datos y la caché activa requieren los respaldos y procedimientos de [Recuperación](docs/RECUPERACION.md).

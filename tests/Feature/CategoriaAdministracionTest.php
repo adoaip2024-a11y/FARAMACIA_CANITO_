@@ -132,6 +132,9 @@ class CategoriaAdministracionTest extends TestCase
         $this->actingAs($this->account());
         $response = $this->get('/catalogo/categorias/administrar?por_pagina=2&pagina=2');
         $response->assertOk()->assertViewIs('catalogo.categorias.index')->assertSee('Gamma')->assertDontSee('Primer grupo')->assertSee('Nueva categoría');
+        $response->assertSee('aria-label="Secciones del catálogo"', false)
+            ->assertSee(route('catalogo.productos.index'), false);
+        $this->assertMatchesRegularExpression('/<a\b[^>]*aria-current="page"\s*>\s*Categorías\s*<\/a>/u', $response->getContent());
         $this->assertSame(3, $response->viewData('categorias')->total());
         $this->assertSame(2, $response->viewData('categorias')->currentPage());
         $this->get('/catalogo/categorias/administrar?buscar=Especial&estado=INACTIVO')->assertOk()->assertSee('Beta')->assertDontSee('Gamma');
@@ -210,7 +213,8 @@ class CategoriaAdministracionTest extends TestCase
         $this->assertSame('Alivio del dolor', $product->fresh()->categoria->nombre);
         $this->assertSame('INACTIVO', $product->fresh()->categoria->estado);
         $this->get('/catalogo/productos/'.$product->getKey().'/catalogos')->assertOk()->assertJsonPath('data.categoria.nombre', 'Alivio del dolor')->assertJsonPath('data.categoria.estado', 'INACTIVO');
-        $this->get('/catalogo/categorias/administrar/'.$category->getKey().'/editar')->assertOk()->assertSee('no modifica ni desvincula');
+        $this->get('/catalogo/categorias/administrar/'.$category->getKey().'/editar')->assertOk()
+            ->assertSee('1 producto asociado')->assertSee('no modifica ni desvincula');
         $this->patch('/catalogo/categorias/administrar/'.$category->getKey(), $this->payload(['nombre' => 'Alivio del dolor', 'estado' => 'ACTIVO']))->assertRedirect();
         $this->assertSame('ACTIVO', $category->fresh()->estado);
     }
@@ -221,7 +225,10 @@ class CategoriaAdministracionTest extends TestCase
         $product = Producto::factory()->create(['id_categoria' => $category->getKey()])->load(['categoria', 'formaFarmaceutica']);
         $product->setRelation('unidadBase', null)->setRelation('unidadesComerciales', new Collection);
         $this->mock(ProductoConsultaService::class)->shouldReceive('listar')->once()->andReturn(new LengthAwarePaginator(new Collection([$product]), 1, 25));
-        $this->actingAs($this->account())->get('/catalogo/productos')->assertOk()->assertSee('Categoría conservada')->assertSee('Categoría inactiva')->assertSee(route('catalogo.categorias.admin.index'), false);
+        $this->actingAs($this->account())->get('/catalogo/productos')->assertOk()
+            ->assertSee('Categoría conservada')->assertSee('Categoría inactiva')
+            ->assertSee('aria-label="Secciones del catálogo"', false)
+            ->assertSee(route('catalogo.categorias.admin.index'), false);
     }
 
     public function test_categories_with_products_cannot_be_deleted_and_empty_categories_can(): void

@@ -1,6 +1,6 @@
 # Decisiones técnicas y reglas aprobadas
 
-Estado documental: 2026-12-05. Estas reglas describen el diseño existente; no autorizan operaciones sobre una base.
+Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una autorización de su propietario.
 
 ## Estructura y autenticación
 
@@ -23,6 +23,7 @@ Estado documental: 2026-12-05. Estas reglas describen el diseño existente; no a
 - Jarabes, gotas, cremas y pomadas se venden por envase completo. Pueden comprarse cajas de varios envases; el envase sigue siendo la unidad base. No se vende contenido por mL o por gotas.
 - No inferir ampolla a partir de «solución inyectable» ni deducir reglas mediante fragmentos de nombres. La política central versionada identifica entorno, producto y presentación explícitos y distingue ampolla, vial, frasco, tubo, etc.
 - `estado`, `habilitada_compra` y `habilitada_venta` son independientes. Las presentaciones adicionales nuevas comienzan INACTIVO y con ambas habilitaciones en cero. La base se crea ACTIVO con factor 1, sin habilitaciones comerciales ni precio.
+- El precio de venta pertenece a cada presentación en `unidad_comercial.precio_venta`, `DECIMAL(18,4)`. Puede quedar en NULL mientras la venta esté deshabilitada. Una presentación vendible necesita precio positivo. La configuración del precio y la habilitación comercial se comprueban por separado.
 - La política necesita aprobación por entorno y los ID reales de ese entorno. No copiar IDs de pruebas a producción. No eludir el control para llenar los selectores de compras o ventas.
 
 ## Historial y existencias
@@ -42,6 +43,7 @@ Estado documental: 2026-12-05. Estas reglas describen el diseño existente; no a
 - Cada detalle debe tener lotes del producto correcto. La suma de `lote.cantidad_inicial` equivale a cantidad comercial comprada por factor base.
 - Compra BORRADOR no mueve stock; confirmar exige todos los detalles y lotes, importes calculados en servidor y actualización de inventario en una transacción.
 - `SUM(detalle_compra.subtotal) = compra.monto_total`.
+- `detalle_compra.costo_unitario` conserva el costo de adquisición por presentación y documento. Se calcula el subtotal con cantidad comercial y costo unitario exactos. El costo histórico permanece asociado a su detalle de compra.
 - Documento del proveedor completo, incluida serie/prefijo/sucursal: UNIQUE `(id_proveedor, nro_documento)`.
 - No implementar pagos a proveedores ni crédito como si estuvieran aprobados.
 
@@ -59,11 +61,13 @@ Estado documental: 2026-12-05. Estas reglas describen el diseño existente; no a
 - Comprobante completo, incluida serie/prefijo cuando corresponda: UNIQUE de `venta.nro_comprobante`; conservarlo ante reintentos.
 - Se pueden seleccionar clientes registrados y resolver un único «Cliente no registrado». Esto no constituye un CRUD administrativo de clientes: sigue pendiente.
 
-## Categorías y catálogos pendientes
+## Categorías y catálogos farmacéuticos
 
 - Categoría: nombre obligatorio, descripción opcional y estado ACTIVO/INACTIVO. Conservar asociaciones al desactivarla. Una categoría con productos no se elimina.
 - La tabla no tiene UNIQUE(nombre). El servicio serializa sus escritores con `GET_LOCK` y vuelve a comprobar duplicados dentro de la transacción. SQL externo que omita ese servicio puede omitir esta regla.
-- Las formas farmacéuticas y medidas solo disponen de consultas en esta versión; no inventar que existe un CRUD o campos de estado que sus tablas no tienen.
+- Las formas farmacéuticas tienen nombre y descripción opcional. Las medidas tienen nombre y sigla obligatorios. La administración permite alta y edición con las claves físicas existentes.
+- Formas y medidas comprueban duplicados de nombre, y medidas también de sigla, dentro de transacciones con bloqueo por base y tabla. La detección utiliza la colación de MariaDB y protege las operaciones que pasan por el servicio. Las relaciones de productos se conservan al editar y las FK aplican `RESTRICT`.
+- El alta de producto toma una categoría activa y exige una forma y una medida existentes. La edición permite conservar una categoría inactiva ya vinculada. La identidad farmacéutica de un producto con historial conserva las restricciones aprobadas.
 
 ## Seguridad operativa
 

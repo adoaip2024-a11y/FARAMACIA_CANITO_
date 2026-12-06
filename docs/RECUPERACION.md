@@ -1,27 +1,32 @@
 # Versionado, publicación y recuperación
 
-Revisión: 2026-12-05. Este documento prepara procedimientos; no autoriza ejecutarlos.
+Revisión al 2026-12-06. Cada publicación, cambio de instalación o recuperación sobre una base requiere autorización para ese alcance.
 
 ## Estado del repositorio
 
-URL indicada: `https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_.git`.
+El destino oficial es [adoaip2024-a11y/FARAMACIA_CANITO_](https://github.com/adoaip2024-a11y/FARAMACIA_CANITO_).
 
-- `D:\xampp\htdocs\farmacia` tiene un repositorio local con rama `main` y base identificada por la etiqueta anotada `v0.1.0-base`.
-- La consulta de referencias remotas llegó al paso de autenticación y no pudo completarse sin interacción. No se verificaron visibilidad, rama predeterminada, commits, tags o protecciones remotas.
-- Se preparó la base local autorizada y `origin` apunta a la URL indicada. La identidad se configura solo en este repositorio: `Farmacia Canito`, con correo noreply del proyecto. No se hizo push ni se alteró el historial remoto.
-- Autenticar localmente mediante el mecanismo GitHub aprobado; no escribir contraseñas o tokens en chats, URLs, archivos versionados o documentación.
+- El directorio de XAMPP es `D:\xampp\htdocs\farmacia`. `main` y `v0.1.0-base` identifican la base `d263c0f`.
+- `feature/catalogos-clientes` conserva la etapa A en `78b8bcc`. `feature/catalogos-farmaceuticos` contiene las etapas B y C con `b1ec23a` como último commit funcional. `v0.2.0-catalogos` identifica ese avance y su documentación.
+- Autenticar con Git Credential Manager. Comprobar en GitHub la visibilidad y las referencias en el momento de cada publicación. El alcance del proyecto requiere un repositorio privado.
 
-## Importación propuesta sin perder historial
+## Verificar y publicar un avance autorizado
 
-1. Autenticar y leer referencias, rama predeterminada e historial del repositorio exacto.
-2. Revisar el inventario local y reforzar exclusiones con autorización. Confirmar visibilidad y permisos del remoto sin asumir que sea privado.
-3. Si el remoto ya tiene historia, preparar un clon de integración en otra carpeta autorizada y crear una rama desde su historia. No sustituir su `.git`, ni forzar una historia local inconexa sobre el remoto.
-4. Copiar únicamente los archivos aprobados al clon de integración. Comparar diferencias, dependencias, finales de línea, migraciones y manifiestos vinculados al entorno. Las 41 migraciones revisadas usan LF; preservar sus bytes y SHA.
-5. Mostrar la lista exacta de archivos del commit y revisar secretos. Usar selección explícita de rutas, nunca `git add .` a ciegas.
-6. Crear commits pequeños por documentación, catálogo, inventario, compras o ventas, según el contenido real. Solicitar autorización antes del primer push.
-7. Abrir pull request y validar antes de integrar en `main`. No eliminar la historia remota ni hacer force push.
+1. Verificar `git status --short --branch` y las URLs de lectura y escritura de `origin`. Comprobar que GitHub reporte visibilidad privada y que las referencias remotas correspondan al historial autorizado. Ante una discrepancia, detener la publicación y conservar los commits locales.
+2. Revisar los archivos que se van a versionar y los objetos salientes. Añadir rutas explícitas. Conservar los bytes y las huellas de las 41 migraciones.
+3. Crear commits identificables y una etiqueta anotada sobre la revisión verificada. Conservar los avances locales y los commits ya publicados.
+4. Publicar únicamente las referencias autorizadas con un push normal. Para estas etapas, las referencias son `feature/catalogos-clientes`, `feature/catalogos-farmaceuticos` y `v0.2.0-catalogos`. `main` se integra mediante un PR revisado y autorizado.
 
-El historial base local es independiente: la existencia de `main` local no confirma una rama remota. Si el remoto ya tiene historia, conservarlo e integrar los archivos revisados desde un clon de esa historia. No empujar automáticamente esta raíz local sobre una rama remota.
+Usar esta consulta para comparar las referencias en GitHub con las locales:
+
+```powershell
+git remote get-url origin
+git remote get-url --push origin
+git ls-remote --symref origin HEAD refs/heads/main refs/heads/feature/catalogos-clientes refs/heads/feature/catalogos-farmaceuticos "refs/tags/v0.2.0-catalogos*"
+git rev-parse "v0.2.0-catalogos^{commit}"
+```
+
+La referencia `^{}` de una etiqueta anotada identifica su commit. Inspeccionar los resultados y validar la ascendencia antes de avanzar una rama existente. La publicación conserva el historial remoto y las referencias ajenas.
 
 ## Estrategia de ramas y versiones
 
@@ -29,7 +34,7 @@ El historial base local es independiente: la existencia de `main` local no confi
 - `feature/<funcionalidad>`: tareas acotadas; por ejemplo `feature/clientes-crud` o `feature/catalogos-auxiliares`.
 - `fix/<problema>`: correcciones verificadas.
 - Commits descriptivos: `docs: documentar estado real del catálogo`, `feat(clientes): registrar y editar clientes` o `fix(catalogo): ...`, únicamente si ese cambio existe.
-- Etiqueta inicial `v0.1.0-base`: copia recuperable del código auditado, sin certificar configuración comercial completa. Las siguientes etiquetas estables requieren validación y aprobación.
+- `v0.1.0-base` identifica el código estable. `v0.2.0-catalogos` identifica el avance de catálogos y su documentación. El alcance de la configuración y de las pruebas está registrado en [Estado del proyecto](ESTADO_PROYECTO.md).
 - Registrar en cada PR problema, comportamiento resultante, pruebas ejecutadas, límites y cambios de configuración/activación pendientes.
 
 ## Archivos y publicación
@@ -84,6 +89,8 @@ Ante un fallo parcial de DDL: detener el ejecutor, conservar evidencias y contro
 
 ## Reversión de activación de rutas
 
-La activación de categorías todavía no se ejecutó. Cuando se autorice: respaldar privadamente la caché de rutas y su SHA/ACL, reconstruir solo esa caché y comprobar las seis rutas y pantallas. Si falla, reponer exclusivamente el archivo respaldado y verificar el hash, sin rollback de datos ni limpieza general de cachés.
+La activación de catálogos pasó de 58 a 63 rutas en XAMPP. Para una activación futura, respaldar privadamente la caché vigente con SHA-256 y su ACL, identificar el commit y generar una candidata desde el directorio principal. Comparar el inventario de rutas y middleware. Durante el reemplazo, usar la barrera temporal exclusiva de Farmacia y verificar las huellas antes de retirarla.
+
+Ante un fallo de activación, recuperar el commit operativo anterior y la caché respaldada como una pareja. Confirmar la huella, la ACL, la identidad de los procesos y el acceso local. En el inventario de integridad se debe resolver cada ruta contra el directorio del proyecto y comparar sus rutas canónicas de Windows. La huella de la caché anterior se verifica en el respaldo, y la huella esperada de la candidata se verifica en el archivo activo.
 
 Las sesiones de producción están en MariaDB; un GET puede escribirlas o limpiarlas. La verificación HTTP necesita autorización compatible con ese comportamiento. No cambiar `.env` o el driver para eludir la restricción.

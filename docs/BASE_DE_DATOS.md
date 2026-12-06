@@ -1,6 +1,6 @@
 # Base de datos y relaciones
 
-Documento de continuidad generado el 2026-12-05 a partir de la estructura registrada en la validación real de categorías de MariaDB 10.11.16 del 2026-12-04. Solo utiliza metadatos: no incluye registros, contraseñas, tokens ni verificadores. **No se consultó producción en esta auditoría.**
+Diccionario generado a partir de los metadatos de la copia validada de MariaDB 10.11.16 del 2026-12-04. El cierre documental del 2026-12-06 conserva ese esquema e incorpora el mapa de módulos para continuidad. Los metadatos describen la estructura y las restricciones.
 
 ## Esquema de referencia
 
@@ -11,6 +11,17 @@ Documento de continuidad generado el 2026-12-05 a partir de la estructura regist
 - Nombres físicos en minúsculas/snake_case, incluyendo `detalle_venta` y `detalle_venta_lote`.
 - `usuario.remember_token` es una columna conservada de la instalación, aunque la autenticación no la utiliza. No eliminarla por confundirla con un atributo nuevo.
 - `users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` y `migrations` son auxiliares de Laravel. La autenticación del negocio usa `usuario`.
+
+| Grupo | Tablas del negocio |
+|---|---|
+| Acceso (3) | `usuario`, `empleado`, `rol` |
+| Catálogo (5) | `categoria`, `forma_farmaceutica`, `umedida`, `producto`, `unidad_comercial` |
+| Abastecimiento (3) | `proveedor`, `compra`, `detalle_compra` |
+| Ubicaciones (3) | `estante`, `fila`, `posicion` |
+| Inventario (8) | `lote`, `existencia_presentacion`, `movimiento_presentacion`, `detalle_movimiento_presentacion`, `nota_ingreso`, `detalle_ingreso`, `nota_egreso`, `detalle_egreso` |
+| Venta y pagos (6) | `cliente`, `venta`, `detalle_venta`, `detalle_venta_lote`, `tipo_pago`, `detalle_pago` |
+
+El inventario de las 41 migraciones está en `database/migrations/`. `database/canito_schema.php` conserva la definición aprobada y lista las migraciones previas y los pasos de adecuación. Los módulos nuevos deben reutilizar el esquema y sus relaciones sin modificar la historia validada.
 
 ## Relaciones principales
 

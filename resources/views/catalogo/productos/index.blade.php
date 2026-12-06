@@ -9,8 +9,12 @@
                     <h1>Productos</h1>
                     <p>Encuentra medicamentos y consulta sus presentaciones comerciales.</p>
                 </div>
-                <div class="catalog-heading-actions"><div class="catalog-total"><strong>{{ $productos->total() }}</strong><span>{{ $productos->total() === 1 ? 'producto encontrado' : 'productos encontrados' }}</span></div>@if(\Illuminate\Support\Facades\Route::has('catalogo.categorias.admin.index'))<a class="catalog-button-secondary" href="{{ route('catalogo.categorias.admin.index') }}">Categorías</a>@endif<a class="catalog-button" href="{{ route('catalogo.productos.create') }}">Nuevo producto</a></div>
+                <div class="catalog-heading-actions">
+                    <div class="catalog-total"><strong>{{ $productos->total() }}</strong><span>{{ $productos->total() === 1 ? 'producto encontrado' : 'productos encontrados' }}</span></div>
+                    <a class="catalog-button" href="{{ route('catalogo.productos.create') }}">Nuevo producto</a>
+                </div>
             </header>
+            <x-catalogo-nav active="productos" />
 
             @if($errors->any())
                 <div class="catalog-alert" role="alert"><strong>Revisa los filtros.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
