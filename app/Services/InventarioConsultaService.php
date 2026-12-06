@@ -51,7 +51,7 @@ class InventarioConsultaService
     public function producto(int|string $id): Producto
     {
         $producto = $this->productos->detalle($id);
-        $producto->setRelation('lotes', $this->fifo->consultaLotes($id)->with('existenciasPresentacion')->get());
+        $producto->setRelation('lotes', $this->fifo->consultaLotes($id)->with(['existenciasPresentacion', 'posicion.fila.estante'])->get());
 
         return $producto;
     }

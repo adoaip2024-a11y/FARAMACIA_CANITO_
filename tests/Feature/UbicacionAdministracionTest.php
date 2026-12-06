@@ -58,9 +58,17 @@ class UbicacionAdministracionTest extends TestCase
             $table->foreignId('id_fila')->constrained('fila', 'id_fila')->restrictOnDelete()->restrictOnUpdate();
             $table->unique(['id_fila', 'codigo'], 'uq_pos_codigo');
         });
+        $schema->create('producto', static function (Blueprint $table): void {
+            $table->id('id_producto');
+            $table->string('nombre');
+            $table->string('concentracion');
+        });
         $schema->create('lote', static function (Blueprint $table): void {
             $table->id('id_lote');
             $table->string('codigo_lote');
+            $table->date('fecha_vencimiento')->nullable();
+            $table->unsignedBigInteger('cantidad_disponible')->default(0);
+            $table->foreignId('id_producto')->nullable()->constrained('producto', 'id_producto')->restrictOnDelete()->restrictOnUpdate();
             $table->foreignId('id_posicion')->constrained('posicion', 'id_posicion')->restrictOnDelete()->restrictOnUpdate();
         });
     }
@@ -316,6 +324,27 @@ class UbicacionAdministracionTest extends TestCase
         $this->assertDatabaseEmpty('posicion');
         $this->assertDatabaseEmpty('fila');
         $this->assertDatabaseEmpty('estante');
+    }
+
+    public function test_each_position_lists_the_lots_it_holds_in_stock(): void
+    {
+        $posicion = Posicion::factory()->create(['codigo' => 'P1']);
+        $fila = $posicion->fila;
+        $estante = $fila->estante;
+        $agotada = Posicion::factory()->for($fila)->create(['codigo' => 'P2']);
+        Posicion::factory()->for($fila)->create(['codigo' => 'P3']);
+        DB::table('producto')->insert([['nombre' => 'Paracetamol', 'concentracion' => '500 mg'], ['nombre' => 'Amoxicilina', 'concentracion' => '250 mg/5 mL']]);
+        DB::table('lote')->insert([
+            ['codigo_lote' => 'AMX-9', 'fecha_vencimiento' => '2028-03-31', 'cantidad_disponible' => 4, 'id_producto' => 2, 'id_posicion' => $posicion->getKey()],
+            ['codigo_lote' => 'PCT-1', 'fecha_vencimiento' => '2027-01-31', 'cantidad_disponible' => 250, 'id_producto' => 1, 'id_posicion' => $posicion->getKey()],
+            ['codigo_lote' => 'PCT-0', 'fecha_vencimiento' => '2026-06-30', 'cantidad_disponible' => 0, 'id_producto' => 1, 'id_posicion' => $agotada->getKey()],
+        ]);
+        $this->actingAs($this->cuenta());
+
+        $this->get(self::BASE.'/estantes/'.$estante->getKey())->assertOk()->assertSee('Lotes en existencia')
+            ->assertSeeInOrder(['P1', 'Paracetamol', '500 mg · Lote PCT-1 · vence 31/01/2027', 'Amoxicilina', 'Lote AMX-9 · vence 31/03/2028',
+                'P2', 'Solo lotes agotados', 'No se elimina: tiene lotes registrados.', 'P3', 'Vacía', 'Eliminar posición sin lotes'])
+            ->assertSee('href="'.route('inventario.lotes.show', ['producto' => 1, 'lote' => 2]).'"', false)->assertDontSee('PCT-0');
     }
 
     public function test_search_and_pagination_use_stable_order_and_preserve_the_filter(): void

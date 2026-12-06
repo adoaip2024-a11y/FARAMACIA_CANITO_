@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Categoria;
 use App\Models\Empleado;
+use App\Models\Estante;
 use App\Models\ExistenciaPresentacion;
+use App\Models\Fila;
 use App\Models\Lote;
+use App\Models\Posicion;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\UnidadComercial;
@@ -126,7 +129,8 @@ class InventarioHttpTest extends TestCase
         $this->app->make(InventarioConsultaService::class)->shouldReceive('resumen')->with($product)->andReturn($summary);
         $this->actingAs($this->account())->get('/inventario/productos/7')->assertOk()->assertSee('Lotes en orden de ingreso FIFO')
             ->assertSee('Registrar inventario inicial')->assertSee('Documentar salida FIFO')->assertSee('name="_token"', false)
-            ->assertSee('name="clave_operacion"', false)->assertDontSee('name="cantidad_disponible"', false);
+            ->assertSee('name="clave_operacion"', false)->assertDontSee('name="cantidad_disponible"', false)
+            ->assertSeeInOrder(['<th>Vencimiento</th><th>Ubicación</th>', 'L11', '31/12/2027', 'Estante E1 · Fila F1 · Posición A1', 'ACTIVO'], false);
     }
 
     public function test_initial_lot_form_counts_each_presentation_without_fictitious_purchases(): void
@@ -180,7 +184,8 @@ class InventarioHttpTest extends TestCase
         $this->mock(InventarioConsultaService::class)->shouldReceive('lote')->with('7', '11')->andReturn(['producto' => $product, 'lote' => $product->lotes->first(), 'resumen' => $summary]);
         $this->actingAs($this->account())->get('/inventario/productos/7/lotes/11')->assertOk()
             ->assertSee('Ajuste autorizado')->assertSee('Apertura de presentación')->assertSee('Entrada por ajuste')
-            ->assertSee('Salida por ajuste')->assertSee('Cantidad inicial en base')->assertSee('30');
+            ->assertSee('Salida por ajuste')->assertSee('Cantidad inicial en base')->assertSee('30')
+            ->assertSeeInOrder(['<dt>Ubicación</dt><dd>Estante E1 · Fila F1 · Posición A1</dd>', '<dt>Fecha de fabricación</dt><dd>01/10/2026</dd>'], false);
     }
 
     public function test_history_and_signed_movement_details_are_readable(): void
@@ -295,7 +300,13 @@ class InventarioHttpTest extends TestCase
             'es_unidad_base' => 0, 'factor_conversion_base' => '10', 'estado' => 'INACTIVO', 'habilitada_compra' => 0, 'habilitada_venta' => 0]);
         $lote = (new Lote)->newFromBuilder(['id_lote' => 11, 'id_producto' => 7, 'codigo_lote' => 'L11', 'estado' => 'ACTIVO',
             'cantidad_inicial' => '30', 'cantidad_disponible' => '30', 'fecha_vencimiento' => '2027-12-31',
-            'fecha_ingreso_fifo' => '2026-11-01 12:00:00', 'id_detalle_compra' => null]);
+            'fecha_ingreso_fifo' => '2026-11-01 12:00:00', 'id_detalle_compra' => null, 'id_posicion' => 4, 'fecha_fabricacion' => '2026-10-01']);
+        $estante = (new Estante)->newFromBuilder(['id_estante' => 1, 'codigo' => 'E1']);
+        $fila = (new Fila)->newFromBuilder(['id_fila' => 2, 'codigo' => 'F1', 'id_estante' => 1]);
+        $fila->setRelation('estante', $estante);
+        $posicion = (new Posicion)->newFromBuilder(['id_posicion' => 4, 'codigo' => 'A1', 'id_fila' => 2]);
+        $posicion->setRelation('fila', $fila);
+        $lote->setRelation('posicion', $posicion);
         $lote->setRelation('existenciasPresentacion', new Collection([(new ExistenciaPresentacion)->newFromBuilder([
             'id_existencia_presentacion' => 3, 'id_lote' => 11, 'id_producto' => 7, 'id_unidad_comercial' => 2, 'cantidad' => '3',
         ])]));
