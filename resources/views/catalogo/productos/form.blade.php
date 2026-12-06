@@ -33,10 +33,10 @@
                         @endforeach
                         <p class="catalog-form-help catalog-form-full">Incluye las magnitudes necesarias en los textos de concentración y contenido, por ejemplo «500 mg» o «120 mL». La medida seleccionada no convierte automáticamente magnitudes diferentes.</p>
                         @foreach([
-                            'id_forma_farmaceutica' => ['Forma farmacéutica', $formas],
-                            'id_medida' => ['Unidad de medida', $medidas],
-                            'id_categoria' => ['Categoría', $categorias],
-                        ] as $campo => [$etiqueta, $opciones])
+                            'id_forma_farmaceutica' => ['Forma farmacéutica', $formas, 'catalogo.auxiliares.admin.create', ['catalogo' => 'formas-farmaceuticas']],
+                            'id_medida' => ['Unidad de medida', $medidas, 'catalogo.auxiliares.admin.create', ['catalogo' => 'unidades-medida']],
+                            'id_categoria' => ['Categoría', $categorias, 'catalogo.categorias.admin.create', []],
+                        ] as $campo => [$etiqueta, $opciones, $rutaAlta, $parametrosAlta])
                             @php $bloqueado = $conHistorial && $campo !== 'id_categoria'; $seleccionado = $bloqueado ? $producto->{$campo} : $valor($campo, $producto?->{$campo}); @endphp
                             <div class="catalog-field"><label for="{{ $campo }}">{{ $etiqueta }} *</label>
                                 <select id="{{ $campo }}" name="{{ $campo }}" required @disabled($bloqueado) @error($campo) aria-invalid="true" aria-describedby="error-{{ $campo }}" @enderror>
@@ -46,6 +46,9 @@
                                     @endforeach
                                 </select>
                                 @if($bloqueado)<input type="hidden" name="{{ $campo }}" value="{{ $producto->{$campo} }}">@endif
+                                @if($opciones->isEmpty() && \Illuminate\Support\Facades\Route::has($rutaAlta))
+                                    <p class="catalog-form-help"><a class="catalog-link" href="{{ route($rutaAlta, $parametrosAlta) }}">Registrar {{ \Illuminate\Support\Str::lower($etiqueta) }}</a></p>
+                                @endif
                                 @error($campo)<p class="field-error" id="error-{{ $campo }}">{{ $message }}</p>@enderror
                             </div>
                         @endforeach

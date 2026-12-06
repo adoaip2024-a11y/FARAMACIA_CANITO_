@@ -1,6 +1,6 @@
 # Estado del proyecto y auditoría funcional
 
-Fecha de revisión: **2026-12-05**. Revisión de archivos, rutas fuente, caché de rutas, metadatos no sensibles de configuración y evidencias anteriores. **No se conectó a MariaDB 3306, no se enviaron peticiones HTTP a producción y no se ejecutó SQL.** No se repitieron pruebas de persistencia.
+La auditoría inicial del **2026-12-05** revisó archivos, rutas, caché y evidencias existentes. Las primeras secciones registran las etapas completadas posteriormente.
 
 ## Etapa A: categorías
 
@@ -11,9 +11,22 @@ La rama local `feature/catalogos-clientes` incorpora la navegación **Catálogo 
 - **Permisos:** el visitante sin sesión se redirige al inicio de sesión, el vendedor recibe HTTP 403, la cuenta con empleado inactivo se rechaza y un POST sin CSRF recibe HTTP 419. La categoría vinculada conserva su producto y su protección contra eliminación.
 - **Integridad:** la base desechable pasó `integrity_check` y `foreign_key_check`. El producto ficticio conservó el mismo identificador y categoría. Los 45 archivos protegidos coinciden con sus SHA-256. Las capturas y el informe están en `output/`, fuera de Git.
 
-La caché generada en la revisión registra las seis rutas administrativas con `web`, `auth`, `active.account` y `administrator`. La caché activa de XAMPP sigue sin esas rutas. La activación en el entorno original requiere incorporar el cambio revisado y reconstruir exclusivamente esa caché con el procedimiento de respaldo y reversión descrito en `docs/RECUPERACION.md`. Una comprobación HTTP en esa instalación puede escribir sesiones. La evidencia actual usa una vista local acotada a Catálogo, sesiones de archivo y datos ficticios. Las pruebas de MariaDB 10.11.16 corresponden a la validación anterior.
+La activación aprobada del commit `78b8bcc` incorporó las seis rutas de Categorías a la caché activa de XAMPP. El listado, la búsqueda y el formulario de alta respondieron HTTP 200 con una sesión administrativa existente.
 
-## Conclusión operativa
+## Etapas B y C
+
+La rama `feature/catalogos-farmaceuticos` incorpora la administración de formas farmacéuticas y unidades de medida. El menú de Catálogo enlaza a los cuatro listados cuando sus rutas están registradas.
+
+- Formas farmacéuticas usa `forma_farmaceutica` con nombre obligatorio y descripción opcional. Unidades de medida usa `umedida` con nombre y sigla obligatorios.
+- Cada catálogo permite listar, buscar, paginar, registrar y editar. Los listados muestran el número de productos asociados. Las ediciones conservan las claves primarias y los vínculos con productos.
+- El servicio verifica duplicados dentro de una transacción con un bloqueo asesor por base y tabla. Como el esquema no tiene UNIQUE de nombre o sigla, la exclusión cubre los guardados que pasan por el servicio.
+- Los formularios de productos consultan los valores actuales. Cuando falta un catálogo, el formulario enlaza a su pantalla de alta si la ruta está disponible.
+- La regresión offline aprobó 262 pruebas con SQLite en memoria, incluida la creación de un producto con los tres catálogos y su unidad base. La validación en MariaDB necesita una base desechable autorizada.
+- La caché de ensayo registra 63 rutas, incluidas cinco definiciones administrativas nuevas que se aplican a ambos catálogos. La caché activa de XAMPP conserva las 58 rutas de la etapa A. La activación requiere el procedimiento de respaldo y reemplazo de caché de `docs/RECUPERACION.md`.
+
+## Conclusión operativa de la auditoría inicial
+
+Las matrices siguientes reflejan la instalación antes de la activación de Categorías y del desarrollo de los otros dos catálogos.
 
 No está demostrado que el sistema solo tenga implementado el registro de proveedores. Productos, compras, recepción, inventario y ventas tienen rutas, controladores, servicios, vistas y pruebas. Sin embargo, tener código no garantiza que sus requisitos estén configurados en la instalación activa.
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\CatalogoAuxiliarController;
+use App\Http\Controllers\CatalogoFarmaceuticoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\DashboardController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\UnidadComercialController;
 use App\Http\Controllers\VentaController;
+use App\Support\CatalogoFarmaceutico;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +78,17 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/{categoria}/editar', 'edit')->whereNumber('categoria')->name('edit');
             Route::patch('/{categoria}', 'update')->whereNumber('categoria')->name('update');
             Route::delete('/{categoria}', 'destroy')->whereNumber('categoria')->name('destroy');
+        });
+
+    Route::prefix('catalogo/{catalogo}/administrar')->name('catalogo.auxiliares.admin.')
+        ->where(['catalogo' => implode('|', array_column(CatalogoFarmaceutico::cases(), 'value'))])
+        ->middleware(['active.account', 'administrator'])
+        ->controller(CatalogoFarmaceuticoController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/nueva', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{registro}/editar', 'edit')->whereNumber('registro')->name('edit');
+            Route::patch('/{registro}', 'update')->whereNumber('registro')->name('update');
         });
 
     Route::prefix('catalogo')->name('catalogo.')
