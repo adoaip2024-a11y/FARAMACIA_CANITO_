@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Models\Empleado;
 use App\Models\Rol;
 use App\Models\User;
+use App\Services\PanelResumenService;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -245,6 +248,7 @@ class AuthenticationWithoutDatabaseTest extends TestCase
     public function test_an_active_administrator_can_view_the_dashboard(): void
     {
         $user = $this->dashboardUser();
+        $this->useEmptyPanelSummary();
 
         $response = $this->actingAs($user)->get(route('dashboard'));
 
@@ -302,6 +306,22 @@ class AuthenticationWithoutDatabaseTest extends TestCase
         $provider->shouldNotReceive('retrieveByToken');
 
         Auth::guard('web')->setProvider($provider);
+    }
+
+    /**
+     * The panel summary reads sales and inventory; these tests only cover access, so it is replaced by an empty one.
+     */
+    private function useEmptyPanelSummary(): void
+    {
+        $panel = Mockery::mock(PanelResumenService::class);
+        $panel->shouldReceive('resumen')->once()->andReturn([
+            'hoy' => CarbonImmutable::parse('2026-12-07', 'America/La_Paz'),
+            'ventas' => ['cantidad' => 0, 'total' => '0.0000', 'cobros' => []],
+            'compras' => ['total' => 0, 'lista' => new Collection],
+            'stockBajo' => ['total' => 0, 'lista' => []],
+            'vencimientos' => ['tramos' => ['vencidos' => 0, 'hasta30' => 0, 'hasta60' => 0, 'hasta90' => 0], 'total' => 0, 'lista' => []],
+        ]);
+        $this->app->instance(PanelResumenService::class, $panel);
     }
 
     /**
