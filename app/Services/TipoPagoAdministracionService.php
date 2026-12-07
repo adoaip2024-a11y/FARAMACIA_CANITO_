@@ -8,66 +8,68 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Administra los métodos de pago. Las ventas reconocen Efectivo y QR por su nombre (VentaPagoService::MEDIOS),
- * por eso aquí no se renombran: se crean los que faltan, se activan o desactivan y se eliminan los sobrantes sin pagos.
- * Cada operación bloquea todo el catálogo, igual que la confirmación de una venta, para no cruzarse con ella.
+ * Administra los métodos de pago que ofrece Nueva venta. La venta reconoce cada método por su nombre normalizado
+ * (VentaPagoService::codigo), por eso aquí no se renombran: se agregan, se activan o desactivan y se eliminan
+ * los que no tienen pagos. Cada operación bloquea todo el catálogo, igual que la confirmación de una venta.
  */
 class TipoPagoAdministracionService
 {
-    public const ETIQUETAS = ['EFECTIVO' => 'Efectivo', 'QR' => 'QR'];
-
-    public function __construct(private readonly VentaPagoService $ventas) {}
-
     /**
-     * @return array{metodos: Collection<int, TipoPago>, codigos: array<string, ?string>, faltantes: list<string>, duplicados: list<string>, activos: list<string>, listo: bool}
+     * @return array{metodos: Collection<int, TipoPago>, codigos: array<string, ?string>, etiquetas: array<string, string>, duplicados: list<string>, codigosDuplicados: list<string>, activos: list<string>, listo: bool}
      */
     public function resumen(): array
     {
         $metodos = TipoPago::query()->withCount('pagos')->orderBy('id_tipo_pago')->get();
         $codigos = [];
+        $etiquetas = [];
         $porCodigo = [];
         foreach ($metodos as $metodo) {
-            $codigo = $this->ventas->codigo($metodo);
+            $codigo = VentaPagoService::codigo($metodo);
             $codigos[(string) $metodo->getKey()] = $codigo;
+            $etiquetas[(string) $metodo->getKey()] = VentaPagoService::etiqueta($metodo);
             if ($codigo !== null) {
                 $porCodigo[$codigo][] = $metodo;
             }
         }
-        $faltantes = array_values(array_diff(VentaPagoService::MEDIOS, array_keys($porCodigo)));
         $duplicados = [];
+        $codigosDuplicados = [];
         $activos = [];
-        foreach (VentaPagoService::MEDIOS as $codigo) {
-            $registros = $porCodigo[$codigo] ?? [];
+        foreach ($porCodigo as $codigo => $registros) {
             if (count($registros) > 1) {
-                $duplicados[] = $codigo;
-            } elseif (count($registros) === 1 && $registros[0]->estado === TipoPago::ACTIVE_STATUS) {
-                $activos[] = $codigo;
+                $duplicados[] = VentaPagoService::etiqueta($registros[0]);
+                $codigosDuplicados[] = (string) $codigo;
+            } elseif ($registros[0]->estado === TipoPago::ACTIVE_STATUS) {
+                $activos[] = VentaPagoService::etiqueta($registros[0]);
             }
         }
 
-        return ['metodos' => $metodos, 'codigos' => $codigos, 'faltantes' => $faltantes, 'duplicados' => $duplicados,
-            'activos' => $activos, 'listo' => $faltantes === [] && $duplicados === [] && $activos !== []];
+        return ['metodos' => $metodos, 'codigos' => $codigos, 'etiquetas' => $etiquetas, 'duplicados' => $duplicados,
+            'codigosDuplicados' => $codigosDuplicados, 'activos' => $activos, 'listo' => $duplicados === [] && $activos !== []];
     }
 
-    public function crear(string $codigo, User $actor): TipoPago
+    public function crear(string $nombre, User $actor): TipoPago
     {
         $this->autorizar($actor);
-        if (! isset(self::ETIQUETAS[$codigo])) {
-            throw ValidationException::withMessages(['medio' => 'Solo se pueden crear Efectivo y QR, los medios que acepta la venta.']);
+        $nombre = Str::squish($nombre);
+        $codigo = VentaPagoService::normalizarCodigo($nombre);
+        if ($codigo === null || mb_strlen($nombre) > 255) {
+            throw ValidationException::withMessages(['nombre' => 'Escribe el nombre del método, con hasta 255 caracteres.']);
         }
 
-        return $this->conCatalogo(function (Collection $tipos) use ($codigo): TipoPago {
-            if ($tipos->contains(fn (TipoPago $tipo): bool => $this->ventas->codigo($tipo) === $codigo)) {
-                throw ValidationException::withMessages(['medio' => self::ETIQUETAS[$codigo].' ya está configurado.']);
+        return $this->conCatalogo(function (Collection $tipos) use ($nombre, $codigo): TipoPago {
+            $existente = $tipos->first(fn (TipoPago $tipo): bool => VentaPagoService::codigo($tipo) === $codigo);
+            if ($existente !== null) {
+                throw ValidationException::withMessages(['nombre' => 'Ya existe el método '.VentaPagoService::etiqueta($existente).'. Puedes activarlo o desactivarlo en la lista.']);
             }
             $tipo = new TipoPago;
-            $tipo->nombre = $codigo;
+            $tipo->nombre = $nombre;
             $tipo->estado = TipoPago::ACTIVE_STATUS;
             if (! $tipo->save()) {
-                throw ValidationException::withMessages(['medio' => 'No se pudo crear el método de pago.']);
+                throw ValidationException::withMessages(['nombre' => 'No se pudo agregar el método de pago.']);
             }
 
             return $tipo;
@@ -99,10 +101,6 @@ class TipoPagoAdministracionService
             $tipo = $this->buscar($tipos, $id);
             if ($tipo->pagos()->exists()) {
                 throw ValidationException::withMessages(['eliminar' => 'Este método tiene pagos registrados. Puedes desactivarlo, pero no eliminarlo.']);
-            }
-            $codigo = $this->ventas->codigo($tipo);
-            if ($codigo !== null && $tipos->filter(fn (TipoPago $otro): bool => $this->ventas->codigo($otro) === $codigo)->count() === 1) {
-                throw ValidationException::withMessages(['eliminar' => self::ETIQUETAS[$codigo].' es necesario para cobrar las ventas. Puedes desactivarlo, pero no eliminarlo.']);
             }
             if (! $tipo->delete()) {
                 throw ValidationException::withMessages(['eliminar' => 'No se pudo eliminar el método de pago.']);

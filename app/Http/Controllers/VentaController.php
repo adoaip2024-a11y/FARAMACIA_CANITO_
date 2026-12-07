@@ -40,9 +40,17 @@ class VentaController extends Controller
         } catch (ValidationException $error) {
             $errorCatalogo = array_values($error->errors())[0][0];
         }
-        $mediosActivos = array_keys(array_filter($tipos, static fn (TipoPago $tipo): bool => $tipo->estado === TipoPago::ACTIVE_STATUS));
+        $mediosActivos = [];
+        $mediosInactivos = [];
+        foreach ($tipos as $codigo => $tipo) {
+            if ($tipo->estado === TipoPago::ACTIVE_STATUS) {
+                $mediosActivos[$codigo] = VentaPagoService::etiqueta($tipo);
+            } else {
+                $mediosInactivos[] = VentaPagoService::etiqueta($tipo);
+            }
+        }
         if ($errorCatalogo === null && $mediosActivos === []) {
-            $errorCatalogo = 'Efectivo y QR están desactivados. Activa al menos uno en Métodos de pago antes de vender.';
+            $errorCatalogo = 'Todos los métodos de pago están desactivados. Activa al menos uno en Métodos de pago antes de vender.';
         }
         $clientes = $this->clientes->registrados();
         $cliente = null;
@@ -52,7 +60,7 @@ class VentaController extends Controller
         }
 
         return view('ventas.form', ['seleccionadas' => $this->consulta->seleccionadas(array_values($ids)), 'comprobante' => 'CAN-'.Str::ulid(),
-            'tipos' => $tipos, 'mediosActivos' => $mediosActivos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente, 'clientes' => $clientes]);
+            'tipos' => $tipos, 'mediosActivos' => $mediosActivos, 'mediosInactivos' => $mediosInactivos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente, 'clientes' => $clientes]);
     }
 
     public function presentaciones(BuscarVentaRequest $request): JsonResponse

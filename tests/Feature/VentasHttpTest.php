@@ -81,7 +81,7 @@ class VentasHttpTest extends TestCase
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types());
         $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->once()->andReturn($this->registeredClients());
         $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()->assertSee('data-sale-form', false)->assertSee('Cliente no registrado')
-            ->assertSee('Efectivo')->assertSee('Mixto: efectivo + QR')->assertSee('FEFO')->assertSee('name="_token"', false)
+            ->assertSee('Efectivo')->assertSee('Dividir entre dos métodos')->assertSee('FEFO')->assertSee('name="_token"', false)
             ->assertDontSee('name="monto_total"', false)->assertDontSee('name="precio_unitario"', false);
     }
 
@@ -119,18 +119,51 @@ class VentasHttpTest extends TestCase
             ->assertSee('href="'.route('ventas.clientes.admin.create').'" target="_blank" rel="noopener"', false);
     }
 
-    public function test_sale_form_offers_only_the_active_payment_methods(): void
+    public function test_sale_form_offers_every_active_payment_method_and_hides_the_inactive_ones(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(qr: 'INACTIVO', tarjeta: 'ACTIVO'));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+
+        $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
+            ->assertSee('<option value="UNO" selected>Un solo método</option><option value="DIVIDIDO"  >Dividir entre dos métodos</option>', false)
+            ->assertSee('<select name="pagos[0][medio]" data-sale-payment-method required><option value="EFECTIVO" selected>Efectivo</option><option value="TARJETA" >Tarjeta</option></select>', false)
+            ->assertSee('<select name="pagos[1][medio]" data-sale-payment-method required><option value="EFECTIVO" >Efectivo</option><option value="TARJETA" selected>Tarjeta</option></select>', false)
+            ->assertDontSee('value="QR"', false)->assertSee('data-sale-payment-line="1" disabled  hidden', false)
+            ->assertSee('data-sale-payment-reference  hidden >Referencia del pago (opcional)<input name="pagos[0][referencia_pago]" maxlength="255" value="" disabled>', false)
+            ->assertSee('data-sale-payment-reference >Referencia del pago (opcional)<input name="pagos[1][referencia_pago]"', false)
+            ->assertSee('data-sale-complete-remainder  hidden', false)
+            ->assertSee('Desactivados en Métodos de pago: QR.')->assertSee('href="'.route('ventas.metodos-pago.index').'">Revisar métodos de pago</a>', false)
+            ->assertSee('data-catalog-ready="true"', false);
+    }
+
+    public function test_sale_form_restores_a_split_payment_with_any_active_methods(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(tarjeta: 'ACTIVO'));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+        $old = ['pagos' => [['medio' => ' tarjeta ', 'monto' => '5', 'referencia_pago' => 'VOUCHER-1'], ['medio' => 'EFECTIVO', 'monto' => '2.75']]];
+
+        $this->actingAs($this->account())->withSession(['_old_input' => $old])->get('/ventas/nueva')->assertOk()
+            ->assertSee('<option value="DIVIDIDO" selected >Dividir entre dos métodos</option>', false)
+            ->assertSee('<option value="TARJETA" selected>Tarjeta</option></select></label>', false)
+            ->assertSee('name="pagos[0][monto]" data-sale-payment-amount type="text" inputmode="decimal" pattern="(0|[1-9][0-9]*)(\.[0-9]{1,4})?" maxlength="19" required value="5"', false)
+            ->assertSee('value="VOUCHER-1"', false)->assertSee('data-sale-payment-line="1"  >', false)
+            ->assertSee('<select name="pagos[1][medio]" data-sale-payment-method required><option value="EFECTIVO" selected>Efectivo</option>', false)
+            ->assertSee('data-sale-complete-remainder >Completar saldo en el segundo pago</button>', false)->assertDontSee('data-sale-payment-inactive', false);
+    }
+
+    public function test_sale_form_replaces_a_previous_inactive_method_and_needs_two_active_methods_to_split(): void
     {
         $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(qr: 'INACTIVO'));
         $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
-        $this->actingAs($this->account())->withSession(['_old_input' => ['pagos' => [['medio' => 'QR', 'monto' => '5']]]])->get('/ventas/nueva')->assertOk()
-            ->assertSee('<option value="EFECTIVO" selected >Efectivo</option>', false)
-            ->assertSee('<option value="QR"  disabled>QR (no disponible)</option>', false)
-            ->assertSee('<option value="MIXTO"  disabled>Mixto: efectivo + QR (no disponible)</option>', false)
-            ->assertSee('QR está desactivado en Métodos de pago.')->assertSee('href="'.route('ventas.metodos-pago.index').'">Revisar métodos de pago</a>', false)
-            ->assertSee('data-catalog-ready="true"', false);
+        $this->actingAs($this->account())->withSession(['_old_input' => ['pagos' => [['medio' => 'QR', 'monto' => '1'], ['medio' => 'EFECTIVO', 'monto' => '6.75']]]])
+            ->get('/ventas/nueva')->assertOk()
+            ->assertSee('<option value="UNO" selected>Un solo método</option><option value="DIVIDIDO"  disabled>Dividir entre dos métodos (requiere dos métodos activos)</option>', false)
+            ->assertSee('<select name="pagos[0][medio]" data-sale-payment-method required><option value="EFECTIVO" selected>Efectivo</option></select>', false)
+            ->assertSee('data-sale-payment-line="1" disabled  hidden', false)->assertSee('Desactivados en Métodos de pago: QR.');
     }
 
     public function test_sale_form_blocks_confirmation_when_every_payment_method_is_inactive(): void
@@ -140,22 +173,23 @@ class VentasHttpTest extends TestCase
         $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
         $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
-            ->assertSee('Efectivo y QR están desactivados. Activa al menos uno en Métodos de pago antes de vender.')
+            ->assertSee('Todos los métodos de pago están desactivados. Activa al menos uno en Métodos de pago antes de vender.')
             ->assertSee('href="'.route('ventas.metodos-pago.index').'">Revisar métodos de pago</a>', false)
-            ->assertSee('data-catalog-ready="false"', false)->assertSee('data-product-submit disabled', false)->assertDontSee('data-sale-payment-inactive', false);
+            ->assertSee('data-catalog-ready="false"', false)->assertSee('data-product-submit disabled', false)->assertDontSee('data-sale-payment-inactive', false)
+            ->assertSee('<select name="pagos[0][medio]" data-sale-payment-method required></select>', false);
     }
 
     public function test_sale_form_links_the_payment_methods_screen_when_the_catalog_is_incomplete(): void
     {
         $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
         $this->mock(VentaPagoService::class)->shouldReceive('catalogo')
-            ->andThrow(ValidationException::withMessages(['pagos' => 'Deben estar configurados los métodos Efectivo y QR antes de confirmar ventas.']));
+            ->andThrow(ValidationException::withMessages(['pagos' => 'Hay métodos de pago duplicados. Revísalos en Métodos de pago antes de vender.']));
         $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
         $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
-            ->assertSee('Deben estar configurados los métodos Efectivo y QR antes de confirmar ventas.')
-            ->assertSee('Revisar métodos de pago')->assertSee('data-catalog-ready="false"', false)
-            ->assertSee('<option value="EFECTIVO" selected >Efectivo</option>', false)->assertDontSee('(no disponible)');
+            ->assertSee('Hay métodos de pago duplicados. Revísalos en Métodos de pago antes de vender.')
+            ->assertSee('Revisar métodos de pago')->assertSee('data-catalog-ready="false"', false)->assertSee('data-product-submit disabled', false)
+            ->assertDontSee('data-sale-payment-inactive', false);
     }
 
     public function test_sales_history_links_to_payment_methods(): void
@@ -183,7 +217,7 @@ class VentasHttpTest extends TestCase
         $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
 
         $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('Nueva venta')->assertDontSee('/ventas/metodos-pago', false);
-        $this->get('/ventas/nueva')->assertOk()->assertSee('QR está desactivado en Métodos de pago.')->assertDontSee('/ventas/metodos-pago', false);
+        $this->get('/ventas/nueva')->assertOk()->assertSee('Desactivados en Métodos de pago: QR.')->assertDontSee('/ventas/metodos-pago', false);
     }
 
     /** Una instalación con la caché de rutas anterior no conoce la administración de clientes hasta su activación. */
@@ -245,7 +279,9 @@ class VentasHttpTest extends TestCase
     #[TestWith(['pagos.0.monto', '0'])]
     #[TestWith(['pagos.0.monto', '-1'])]
     #[TestWith(['pagos.0.monto', '1.00001'])]
-    #[TestWith(['pagos.0.medio', 'CREDITO'])]
+    #[TestWith(['pagos.0.medio', ''])]
+    #[TestWith(['pagos.0.medio', ['EFECTIVO']])]
+    #[TestWith(['pagos', [['medio' => 'EFECTIVO', 'monto' => '1'], ['medio' => 'QR', 'monto' => '1'], ['medio' => 'TARJETA', 'monto' => '5.75']]])]
     #[TestWith(['pagos.0.id_tipo_pago', 999])]
     public function test_invalid_inputs_and_forged_amounts_are_rejected(string $field, mixed $value): void
     {
@@ -288,10 +324,15 @@ class VentasHttpTest extends TestCase
         return [['id' => '9', 'nombre' => 'Ana Quispe', 'ci' => '4567890 LP'], ['id' => '12', 'nombre' => 'Jorge Flores', 'ci' => null]];
     }
 
-    private function types(string $efectivo = 'ACTIVO', string $qr = 'ACTIVO'): array
+    private function types(string $efectivo = 'ACTIVO', string $qr = 'ACTIVO', ?string $tarjeta = null): array
     {
-        return ['EFECTIVO' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 37, 'nombre' => 'EFECTIVO', 'estado' => $efectivo]),
+        $types = ['EFECTIVO' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 37, 'nombre' => 'EFECTIVO', 'estado' => $efectivo]),
             'QR' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 99, 'nombre' => 'QR', 'estado' => $qr])];
+        if ($tarjeta !== null) {
+            $types['TARJETA'] = (new TipoPago)->newFromBuilder(['id_tipo_pago' => 120, 'nombre' => 'Tarjeta', 'estado' => $tarjeta]);
+        }
+
+        return $types;
     }
 
     private function sale(): Venta

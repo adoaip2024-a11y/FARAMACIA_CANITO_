@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests;
 
-use App\Services\VentaPagoService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 
 #[FailOnUnknownFields]
 class CrearTipoPagoRequest extends FormRequest
@@ -26,13 +25,21 @@ class CrearTipoPagoRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['medio' => ['required', 'string', Rule::in(VentaPagoService::MEDIOS)]];
+        return ['nombre' => ['required', 'string', 'max:255']];
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['medio.required' => 'Elige el método de pago que quieres crear.', 'medio.string' => 'Elige Efectivo o QR.',
-            'medio.in' => 'Solo se pueden crear Efectivo y QR, los medios que acepta la venta.'];
+        return ['nombre.required' => 'Escribe el nombre del método de pago, por ejemplo Tarjeta.', 'nombre.string' => 'El nombre debe ser texto.',
+            'nombre.max' => 'El nombre no debe superar los 255 caracteres.'];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('nombre'))) {
+            $nombre = Str::squish($this->input('nombre'));
+            $this->merge(['nombre' => $nombre === '' ? null : $nombre]);
+        }
     }
 }

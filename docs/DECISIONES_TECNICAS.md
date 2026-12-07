@@ -58,6 +58,7 @@ Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una auto
 - Movimientos: COMPRA/INGRESO positivos; VENTA/EGRESO negativos. `detalle_movimiento_presentacion.cantidad` es BIGINT con signo. Las existencias y cantidades base son BIGINT UNSIGNED.
 - `SUM(detalle_venta.subtotal) = venta.monto_total = SUM(detalle_pago.monto)`; dinero calculado en servidor, sin FLOAT.
 - Efectivo, QR o mixto. No pagos parciales, crédito, devoluciones ni notas de crédito en el alcance implementado. QR registra monto/referencia; no afirmar que exista conciliación bancaria automática.
+- Actualización (diciembre de 2026, autorizada por el propietario): los métodos de pago se administran en Ventas → Métodos de pago y se pueden agregar otros además de Efectivo y QR, por ejemplo Tarjeta. Una venta se cobra con un método activo o se divide entre dos métodos activos distintos, siempre por el total exacto; siguen fuera del alcance los pagos parciales y el crédito. Cada método se reconoce por su nombre normalizado (mayúsculas y espacios simples), por eso no se renombra; se activa, se desactiva o, si no tiene pagos, se elimina. Los métodos distintos de Efectivo admiten una referencia opcional, sin conciliación automática. Sin cambios en la base de datos.
 - Comprobante completo, incluida serie/prefijo cuando corresponda: UNIQUE de `venta.nro_comprobante`; conservarlo ante reintentos.
 - Se pueden seleccionar clientes registrados y resolver un único «Cliente no registrado». Esto no constituye un CRUD administrativo de clientes: sigue pendiente.
 
