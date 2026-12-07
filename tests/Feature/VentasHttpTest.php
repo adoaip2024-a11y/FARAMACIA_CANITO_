@@ -25,6 +25,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -116,6 +117,73 @@ class VentasHttpTest extends TestCase
         $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('href="'.route('ventas.clientes.admin.index').'"', false);
         $this->get('/ventas/nueva')->assertOk()->assertSee('Registrar un cliente nuevo (se abre en otra pestaña)')
             ->assertSee('href="'.route('ventas.clientes.admin.create').'" target="_blank" rel="noopener"', false);
+    }
+
+    public function test_sale_form_offers_only_the_active_payment_methods(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(qr: 'INACTIVO'));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+
+        $this->actingAs($this->account())->withSession(['_old_input' => ['pagos' => [['medio' => 'QR', 'monto' => '5']]]])->get('/ventas/nueva')->assertOk()
+            ->assertSee('<option value="EFECTIVO" selected >Efectivo</option>', false)
+            ->assertSee('<option value="QR"  disabled>QR (no disponible)</option>', false)
+            ->assertSee('<option value="MIXTO"  disabled>Mixto: efectivo + QR (no disponible)</option>', false)
+            ->assertSee('QR está desactivado en Métodos de pago.')->assertSee('href="'.route('ventas.metodos-pago.index').'">Revisar métodos de pago</a>', false)
+            ->assertSee('data-catalog-ready="true"', false);
+    }
+
+    public function test_sale_form_blocks_confirmation_when_every_payment_method_is_inactive(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(efectivo: 'INACTIVO', qr: 'INACTIVO'));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+
+        $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
+            ->assertSee('Efectivo y QR están desactivados. Activa al menos uno en Métodos de pago antes de vender.')
+            ->assertSee('href="'.route('ventas.metodos-pago.index').'">Revisar métodos de pago</a>', false)
+            ->assertSee('data-catalog-ready="false"', false)->assertSee('data-product-submit disabled', false)->assertDontSee('data-sale-payment-inactive', false);
+    }
+
+    public function test_sale_form_links_the_payment_methods_screen_when_the_catalog_is_incomplete(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')
+            ->andThrow(ValidationException::withMessages(['pagos' => 'Deben estar configurados los métodos Efectivo y QR antes de confirmar ventas.']));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+
+        $this->actingAs($this->account())->get('/ventas/nueva')->assertOk()
+            ->assertSee('Deben estar configurados los métodos Efectivo y QR antes de confirmar ventas.')
+            ->assertSee('Revisar métodos de pago')->assertSee('data-catalog-ready="false"', false)
+            ->assertSee('<option value="EFECTIVO" selected >Efectivo</option>', false)->assertDontSee('(no disponible)');
+    }
+
+    public function test_sales_history_links_to_payment_methods(): void
+    {
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
+
+        $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('href="'.route('ventas.metodos-pago.index').'">Métodos de pago</a>', false);
+    }
+
+    /** Con la caché de rutas anterior la pantalla de métodos de pago aún no existe: las ventas se muestran sin el enlace. */
+    public function test_sales_screens_render_while_cached_routes_lack_payment_methods(): void
+    {
+        $router = $this->app->make('router');
+        $cache = new RouteCollection;
+        foreach ($router->getRoutes() as $route) {
+            if (! str_starts_with((string) $route->getName(), 'ventas.metodos-pago.')) {
+                $cache->add($route);
+            }
+        }
+        $router->setRoutes($cache);
+        $this->assertFalse(Route::has('ventas.metodos-pago.index'));
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
+        $this->app->make(VentaConsultaService::class)->shouldReceive('seleccionadas')->with([])->andReturn([]);
+        $this->mock(VentaPagoService::class)->shouldReceive('catalogo')->andReturn($this->types(qr: 'INACTIVO'));
+        $this->mock(ClienteVentaService::class)->shouldReceive('registrados')->andReturn([]);
+
+        $this->actingAs($this->account())->get('/ventas')->assertOk()->assertSee('Nueva venta')->assertDontSee('/ventas/metodos-pago', false);
+        $this->get('/ventas/nueva')->assertOk()->assertSee('QR está desactivado en Métodos de pago.')->assertDontSee('/ventas/metodos-pago', false);
     }
 
     /** Una instalación con la caché de rutas anterior no conoce la administración de clientes hasta su activación. */
@@ -220,10 +288,10 @@ class VentasHttpTest extends TestCase
         return [['id' => '9', 'nombre' => 'Ana Quispe', 'ci' => '4567890 LP'], ['id' => '12', 'nombre' => 'Jorge Flores', 'ci' => null]];
     }
 
-    private function types(): array
+    private function types(string $efectivo = 'ACTIVO', string $qr = 'ACTIVO'): array
     {
-        return ['EFECTIVO' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 37, 'nombre' => 'EFECTIVO', 'estado' => 'ACTIVO']),
-            'QR' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 99, 'nombre' => 'QR', 'estado' => 'ACTIVO'])];
+        return ['EFECTIVO' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 37, 'nombre' => 'EFECTIVO', 'estado' => $efectivo]),
+            'QR' => (new TipoPago)->newFromBuilder(['id_tipo_pago' => 99, 'nombre' => 'QR', 'estado' => $qr])];
     }
 
     private function sale(): Venta

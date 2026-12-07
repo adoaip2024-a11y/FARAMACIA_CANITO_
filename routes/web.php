@@ -13,6 +13,7 @@ use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\PosicionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
+use App\Http\Controllers\TipoPagoController;
 use App\Http\Controllers\UnidadComercialController;
 use App\Http\Controllers\VentaController;
 use App\Support\CatalogoFarmaceutico;
@@ -52,6 +53,14 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/{cliente}/editar', 'edit')->whereNumber('cliente')->name('edit');
             Route::patch('/{cliente}', 'update')->whereNumber('cliente')->name('update');
             Route::delete('/{cliente}', 'destroy')->whereNumber('cliente')->name('destroy');
+        });
+
+    Route::prefix('ventas/metodos-pago')->name('ventas.metodos-pago.')->middleware(['active.account', 'administrator'])
+        ->controller(TipoPagoController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::patch('/{metodo}', 'update')->whereNumber('metodo')->name('update');
+            Route::delete('/{metodo}', 'destroy')->whereNumber('metodo')->name('destroy');
         });
 
     Route::prefix('compras')->name('compras.')->middleware(['active.account', 'administrator'])->group(function (): void {

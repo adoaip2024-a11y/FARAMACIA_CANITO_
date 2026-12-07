@@ -34,8 +34,8 @@ class VentaPagoService
     {
         $resultado = [];
         foreach ($tipos as $tipo) {
-            $codigo = Str::upper(trim($tipo->nombre));
-            if (! in_array($codigo, self::MEDIOS, true)) {
+            $codigo = $this->codigo($tipo);
+            if ($codigo === null) {
                 continue;
             }
             if (isset($resultado[$codigo])) {
@@ -49,6 +49,14 @@ class VentaPagoService
         ksort($resultado, SORT_STRING);
 
         return $resultado;
+    }
+
+    /** Medio de venta que representa el registro, reconocido por su nombre: EFECTIVO, QR o ninguno. */
+    public function codigo(TipoPago $tipo): ?string
+    {
+        $codigo = Str::upper(trim((string) $tipo->nombre));
+
+        return in_array($codigo, self::MEDIOS, true) ? $codigo : null;
     }
 
     /** @return array<string,array{medio:string,monto:string,referencia_pago:?string}> */
