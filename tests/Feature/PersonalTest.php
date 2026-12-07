@@ -150,6 +150,23 @@ class PersonalTest extends TestCase
         $this->assertAuthenticatedAs($cuenta);
     }
 
+    public function test_an_email_can_be_the_user_name_like_the_initial_administrator(): void
+    {
+        $vlad = $this->empleado('Vladimir', 'Aiza', '7000007');
+
+        $this->actingAs($this->administrador)->get(route('personal.show', $vlad))->assertOk()
+            ->assertSee('Un nombre como carla.quispe o un correo como carla@gmail.com.')->assertSee('id="login" name="login" type="text" maxlength="255"', false);
+        $this->post(route('personal.cuenta.store', $vlad), ['login' => ' Vlad@Gmail.com ', 'id_rol' => $this->rolAdministrador->getKey(),
+            'password' => 'farmacia2026', 'password_confirmation' => 'farmacia2026'])->assertSessionHasNoErrors()->assertRedirect(route('personal.show', $vlad));
+        $this->assertSame('vlad@gmail.com', User::query()->where('id_empleado', $vlad->getKey())->value('login'));
+        $this->post(route('personal.cuenta.store', $this->empleado('Otro', 'Aiza', '7000008')), ['login' => 'VLAD@gmail.com', 'id_rol' => $this->rolVendedor->getKey(),
+            'password' => 'farmacia2026', 'password_confirmation' => 'farmacia2026'])->assertSessionHasErrors(['login' => 'Este nombre de usuario ya está en uso. Elige otro.']);
+
+        $this->post(route('logout'));
+        $this->post(route('login.store'), ['login' => 'VLAD@gmail.com', 'password' => 'farmacia2026'])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertOk();
+    }
+
     public function test_account_creation_rules(): void
     {
         $carla = $this->empleado('Carla', 'Quispe', '2000002');
@@ -159,8 +176,8 @@ class PersonalTest extends TestCase
         $this->actingAs($this->administrador);
 
         $this->post(route('personal.cuenta.store', $carla), ['login' => 'ANA'] + $datos)->assertSessionHasErrors(['login' => 'Este nombre de usuario ya está en uso. Elige otro.']);
-        foreach (['ab', 'josé', 'con espacio', '.punto', str_repeat('a', 51)] as $login) {
-            $this->post(route('personal.cuenta.store', $carla), ['login' => $login] + $datos)->assertSessionHasErrors('login');
+        foreach (['ab', 'josé', 'con espacio', '.punto', str_repeat('a', 51), 'vlad@', '@gmail.com', 'vlad @gmail.com', 'josé@gmail.com'] as $login) {
+            $this->post(route('personal.cuenta.store', $carla), ['login' => $login] + $datos)->assertSessionHasErrors(['login' => 'Escribe un nombre de usuario de 3 a 50 caracteres (letras sin tilde, números, punto, guion o guion bajo) o un correo electrónico válido, sin espacios.']);
         }
         $this->post(route('personal.cuenta.store', $carla), ['id_rol' => $rolInactivo->getKey()] + $datos)->assertSessionHasErrors(['id_rol' => 'Elige un rol activo de la lista.']);
         $this->post(route('personal.cuenta.store', $inactivo), $datos)->assertSessionHasErrors(['login' => 'Activa al empleado antes de crearle una cuenta.']);
