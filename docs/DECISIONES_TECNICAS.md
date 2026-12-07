@@ -24,6 +24,7 @@ Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una auto
 - No inferir ampolla a partir de «solución inyectable» ni deducir reglas mediante fragmentos de nombres. La política central versionada identifica entorno, producto y presentación explícitos y distingue ampolla, vial, frasco, tubo, etc.
 - `estado`, `habilitada_compra` y `habilitada_venta` son independientes. Las presentaciones adicionales nuevas comienzan INACTIVO y con ambas habilitaciones en cero. La base se crea ACTIVO con factor 1, sin habilitaciones comerciales ni precio.
 - El precio de venta pertenece a cada presentación en `unidad_comercial.precio_venta`, `DECIMAL(18,4)`. Puede quedar en NULL mientras la venta esté deshabilitada. Una presentación vendible necesita precio positivo. La configuración del precio y la habilitación comercial se comprueban por separado.
+- Presentación de importes (diciembre de 2026, a pedido del propietario): precios, costos, subtotales, totales y pagos se muestran con dos decimales (12.50). La base sigue guardando `DECIMAL(18,4)` sin cambios y las reglas de ingreso no cambian. Si un importe guardado tiene un tercer o cuarto decimal distinto de cero, se muestra completo (0.125) para no ocultarlo ni redondearlo. El precio esperado que envía Nueva venta conserva el valor guardado.
 - La política necesita aprobación por entorno y los ID reales de ese entorno. No copiar IDs de pruebas a producción. No eludir el control para llenar los selectores de compras o ventas.
 
 ## Historial y existencias

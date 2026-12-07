@@ -15,11 +15,18 @@ export function quantity(value) {
     return BigInt(value);
 }
 
+/** Muestra el importe con dos decimales (12.50); solo agrega el tercero o cuarto si son distintos de cero (0.125). */
 export function formatMoney(value) {
     if (value < 0n || value > MAX_MONEY) {
         throw new Error('Importe fuera de rango');
     }
-    return (value / 10000n).toString() + '.' + (value % 10000n).toString().padStart(4, '0');
+    return (value / 10000n).toString() + '.' + (value % 10000n).toString().padStart(4, '0').replace(/0{1,2}$/, '');
+}
+
+/** Presenta un importe recibido del servidor (12.5000 → 12.50). Si no es un importe válido, lo deja como está. */
+export function displayMoney(value) {
+    try { return formatMoney(moneyUnits(value)); }
+    catch { return value; }
 }
 
 export function previewTotal(rows) {
@@ -89,7 +96,7 @@ export function initializePurchaseForm(form) {
             wrapper.append(element); fields.append(wrapper); return element;
         };
         const amount = input('cantidad', 'Cantidad de presentaciones *', initial.cantidad ?? '1', '[1-9][0-9]*', 'numeric', 20);
-        const cost = input('costo_unitario', 'Costo por presentación Bs *', initial.costo_unitario ?? '', '(0|[1-9][0-9]*)(\\.[0-9]{1,4})?', 'decimal', 19);
+        const cost = input('costo_unitario', 'Costo por presentación Bs *', displayMoney(initial.costo_unitario ?? ''), '(0|[1-9][0-9]*)(\\.[0-9]{1,4})?', 'decimal', 19);
         const subtotal = document.createElement('output');
         const label = document.createElement('p'); label.textContent = 'Subtotal Bs: '; label.append(subtotal); fields.append(label);
         panel.append(fields);

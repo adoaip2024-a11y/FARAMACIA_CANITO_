@@ -32,7 +32,7 @@
                     <div class="catalog-table-scroll" role="region" aria-label="Últimas ventas del cliente" tabindex="0">
                         <table class="catalog-table"><thead><tr><th scope="col">Comprobante</th><th scope="col">Fecha y hora local</th><th scope="col">Total Bs</th><th scope="col">Estado</th><th scope="col">Consulta</th></tr></thead><tbody>
                             @foreach($ventas as $venta)
-                                <tr><td><strong>{{ $venta->nro_comprobante }}</strong></td><td>{{ $venta->fecha->format('d/m/Y') }} {{ $venta->hora }}</td><td>{{ $venta->monto_total }}</td><td>{{ $venta->estado }}</td><td><a class="catalog-link" href="{{ route('ventas.show', $venta) }}">Ver venta</a></td></tr>
+                                <tr><td><strong>{{ $venta->nro_comprobante }}</strong></td><td>{{ $venta->fecha->format('d/m/Y') }} {{ $venta->hora }}</td><td>{{ \App\Support\Importe::mostrar($venta->monto_total) }}</td><td>{{ $venta->estado }}</td><td><a class="catalog-link" href="{{ route('ventas.show', $venta) }}">Ver venta</a></td></tr>
                             @endforeach
                         </tbody></table>
                     </div>

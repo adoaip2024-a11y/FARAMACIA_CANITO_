@@ -122,7 +122,8 @@ class ComprasHttpTest extends TestCase
     {
         $this->mock(CompraConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['compra' => $this->purchase(), 'movimiento' => null]);
         $this->mock(InventarioConsultaService::class)->shouldReceive('posiciones')->andReturn([(object) ['id_posicion' => 1, 'codigo' => 'A1', 'descripcion' => 'Estante', 'fila_codigo' => 'F1', 'estante_codigo' => 'E1', 'etiqueta' => 'Estante E1 · Fila F1 · Posición A1']]);
-        $this->actingAs($this->account())->get('/compras/10')->assertOk()->assertSee('Recibir mercancía')->assertSee('41.3702');
+        $this->actingAs($this->account())->get('/compras/10')->assertOk()->assertSee('Recibir mercancía')
+            ->assertSeeInOrder(['Total Bs', '41.3702', 'Costo unitario Bs', 'Subtotal Bs', '13.79', '41.37'])->assertDontSee('13.7900')->assertDontSee('41.3700');
         $this->get('/compras/10/recepcion')->assertOk()->assertSee('data-reception-form', false)->assertSee('codigo_lote')->assertSee('fecha_vencimiento')->assertSee('Confirmar recepción completa')
             ->assertSee('Estante E1 · Fila F1 · Posición A1 · Estante')->assertDontSee('No hay posiciones registradas');
     }

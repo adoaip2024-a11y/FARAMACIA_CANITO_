@@ -1,4 +1,4 @@
-import { moneyUnits, formatMoney, quantity, previewTotal } from './compras.js';
+import { moneyUnits, formatMoney, displayMoney, quantity, previewTotal } from './compras.js';
 import { searchableSelect } from './combobox.js';
 
 const CLIENT_CHANNEL = 'canito-clientes';
@@ -9,6 +9,7 @@ export function saleTotal(rows) {
 }
 
 export const CASH = 'EFECTIVO';
+const ZERO = formatMoney(0n);
 
 /** Valida el cobro: un método por el total, o dos métodos distintos que sumen exactamente el total. */
 export function paymentCheck(split, total, lines) {
@@ -30,7 +31,7 @@ export function paymentRemainder(total, first) {
 }
 
 export function initializeSaleForm(form) {
-    const rows = []; let sequence = 0; let total = '0.0000';
+    const rows = []; let sequence = 0; let total = ZERO;
     const container = form.querySelector('[data-sale-lines]');
     const totalOutput = form.querySelector('[data-sale-total]');
     const split = form.querySelector('[data-sale-payment-split]');
@@ -67,10 +68,10 @@ export function initializeSaleForm(form) {
             result.subtotals.forEach((subtotal, index) => { rows[index].subtotal.textContent = subtotal; });
             total = result.total; totalOutput.textContent = total;
         } catch {
-            total = '0.0000'; totalOutput.textContent = 'Revisa el carrito';
+            total = ZERO; totalOutput.textContent = 'Revisa el carrito';
             rows.forEach((row) => { row.subtotal.textContent = 'Revisa cantidad y precio'; });
         }
-        submit.disabled = rows.length === 0 || total === '0.0000' || form.dataset.catalogReady !== 'true';
+        submit.disabled = rows.length === 0 || total === ZERO || form.dataset.catalogReady !== 'true';
         updatePayments();
     };
     const add = (unit, initial = {}, dirty = true) => {
@@ -90,7 +91,7 @@ export function initializeSaleForm(form) {
         const amountLabel = document.createElement('label'); amountLabel.className = 'catalog-field'; amountLabel.textContent = 'Cantidad de presentaciones *';
         const amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'numeric'; amount.required = true; amount.pattern = '[1-9][0-9]*'; amount.maxLength = 19;
         amount.value = initial.cantidad ?? '1'; amount.name = 'detalles[' + sequence + '][cantidad]'; amount.addEventListener('input', update); amountLabel.append(amount); fields.append(amountLabel);
-        const priceLabel = document.createElement('p'); priceLabel.textContent = 'Precio por presentación Bs: ' + unit.precio_unitario; fields.append(priceLabel);
+        const priceLabel = document.createElement('p'); priceLabel.textContent = 'Precio por presentación Bs: ' + displayMoney(unit.precio_unitario); fields.append(priceLabel);
         const label = document.createElement('p'); label.textContent = 'Subtotal Bs: '; const subtotal = document.createElement('output'); label.append(subtotal); fields.append(label); panel.append(fields);
         const row = { id: String(unit.id), price: unit.precio_unitario, amount, subtotal }; rows.push(row); sequence += 1;
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'catalog-back'; remove.textContent = 'Quitar presentación';
@@ -113,7 +114,7 @@ export function initializeSaleForm(form) {
     };
     const results = form.querySelector('[data-sale-results]');
     form.querySelector('[data-sale-search-button]').addEventListener('click', () => search(form.dataset.searchUrl, form.querySelector('[data-sale-search]').value, results, status, (unit) => {
-        buttonResult(results, unit.nombre + ' · ' + unit.presentacion + ' · Bs ' + unit.precio_unitario + ' · stock directo ' + unit.stock_directo + (unit.requiere_apertura ? ' · puede requerir apertura' : ''), () => add(unit));
+        buttonResult(results, unit.nombre + ' · ' + unit.presentacion + ' · Bs ' + displayMoney(unit.precio_unitario) + ' · stock directo ' + unit.stock_directo + (unit.requiere_apertura ? ' · puede requerir apertura' : ''), () => add(unit));
     }));
     initializeClientPicker(form, change);
     form.querySelector('[data-sale-search]').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); form.querySelector('[data-sale-search-button]').click(); } });
