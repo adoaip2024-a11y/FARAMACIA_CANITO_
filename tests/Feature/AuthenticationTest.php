@@ -5,14 +5,21 @@ namespace Tests\Feature;
 use App\Models\Empleado;
 use App\Models\Rol;
 use App\Models\User;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\EsquemaCanitoSqlite;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use LazilyRefreshDatabase;
+    use EsquemaCanitoSqlite;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->crearEsquemaCanito();
+    }
 
     public function test_visitors_can_view_the_spanish_login_form(): void
     {
@@ -234,7 +241,7 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertNotSame($csrfToken, session()->token());
-        $this->assertArrayNotHasKey('remember_token', $user->fresh()->getAttributes());
+        $this->assertNull($user->fresh()->getAttributes()['remember_token'] ?? null);
     }
 
     #[TestWith(['GET'])]

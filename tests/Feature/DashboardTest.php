@@ -4,14 +4,21 @@ namespace Tests\Feature;
 
 use App\Models\Rol;
 use App\Models\User;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\EsquemaCanitoSqlite;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
-    use LazilyRefreshDatabase;
+    use EsquemaCanitoSqlite;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->crearEsquemaCanito();
+    }
 
     public function test_visitors_cannot_access_the_administration_panel(): void
     {

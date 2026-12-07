@@ -6,18 +6,20 @@ use App\Models\Empleado;
 use App\Models\Rol;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
+use Tests\EsquemaCanitoSqlite;
 use Tests\TestCase;
 
 class InitialAdministratorSeederTest extends TestCase
 {
-    use LazilyRefreshDatabase;
+    use EsquemaCanitoSqlite;
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->crearEsquemaCanito();
 
         config([
             'initial_admin.email' => 'admin@example.invalid',
