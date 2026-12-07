@@ -73,16 +73,59 @@ class VentaReglasTest extends TestCase
 
     #[TestWith(['missing'])]
     #[TestWith(['duplicate'])]
+    #[TestWith(['duplicate-spacing'])]
     public function test_missing_or_ambiguous_payment_catalog_stops_sales(string $case): void
     {
-        $types = $this->types();
-        if ($case === 'missing') {
-            array_pop($types);
-        } else {
-            $types[] = (new TipoPago)->newFromBuilder(['id_tipo_pago' => 999, 'nombre' => ' EFECTIVO ', 'estado' => 'ACTIVO']);
-        }
+        $types = match ($case) {
+            'missing' => [],
+            'duplicate' => [...$this->types(), (new TipoPago)->newFromBuilder(['id_tipo_pago' => 999, 'nombre' => ' EFECTIVO ', 'estado' => 'ACTIVO'])],
+            'duplicate-spacing' => [...$this->types(), $this->type(5, 'Tarjeta  de débito'), $this->type(6, ' TARJETA DE DÉBITO', 'INACTIVO')],
+        };
         $this->expectException(ValidationException::class);
         app(VentaPagoService::class)->mapear($types);
+    }
+
+    public function test_any_registered_active_method_pays_alone_or_split_with_another(): void
+    {
+        $service = app(VentaPagoService::class);
+        $map = $service->mapear([$this->type(8, 'Transferencia'), ...$this->types(), $this->type(5, ' Tarjeta  de débito ')]);
+        $this->assertSame(['EFECTIVO', 'QR', 'TARJETA DE DÉBITO', 'TRANSFERENCIA'], array_map('strval', array_keys($map)));
+
+        $single = $service->validar([['medio' => 'TARJETA DE DÉBITO', 'monto' => '7.75', 'referencia_pago' => ' VOUCHER-1 ']], '7.7500', $map);
+        $this->assertSame(['TARJETA DE DÉBITO' => ['medio' => 'TARJETA DE DÉBITO', 'monto' => '7.7500', 'referencia_pago' => 'VOUCHER-1']], $single);
+        $split = $service->validar([['medio' => 'transferencia', 'monto' => '5'], ['medio' => 'EFECTIVO', 'monto' => '2.75']], '7.7500', $map);
+        $this->assertSame(['EFECTIVO', 'TRANSFERENCIA'], array_keys($split));
+        $this->assertSame('5', (string) $map['TARJETA DE DÉBITO']->getKey());
+    }
+
+    #[TestWith(['inactive'])]
+    #[TestWith(['unregistered'])]
+    #[TestWith(['three-lines'])]
+    #[TestWith(['same-method-twice'])]
+    #[TestWith(['blank-method'])]
+    public function test_payments_outside_the_active_catalog_or_beyond_two_methods_are_rejected(string $case): void
+    {
+        $service = app(VentaPagoService::class);
+        $map = $service->mapear([...$this->types(), $this->type(5, 'Tarjeta', 'INACTIVO'), $this->type(8, 'Transferencia')]);
+        $rows = match ($case) {
+            'inactive' => [['medio' => 'TARJETA', 'monto' => '7.75']],
+            'unregistered' => [['medio' => 'CHEQUE', 'monto' => '7.75']],
+            'three-lines' => [['medio' => 'EFECTIVO', 'monto' => '1'], ['medio' => 'QR', 'monto' => '1'], ['medio' => 'TRANSFERENCIA', 'monto' => '5.75']],
+            'same-method-twice' => [['medio' => 'QR', 'monto' => '1'], ['medio' => ' qr ', 'monto' => '6.75']],
+            'blank-method' => [['medio' => '   ', 'monto' => '7.75']],
+        };
+
+        $this->expectException(ValidationException::class);
+        $service->validar($rows, '7.7500', $map);
+    }
+
+    public function test_method_labels_keep_cash_and_qr_familiar_and_other_names_as_registered(): void
+    {
+        $this->assertSame('Efectivo', VentaPagoService::etiqueta($this->type(1, ' EFECTIVO ')));
+        $this->assertSame('QR', VentaPagoService::etiqueta($this->type(2, 'qr')));
+        $this->assertSame('Tarjeta de débito', VentaPagoService::etiqueta($this->type(3, ' Tarjeta   de débito ')));
+        $this->assertSame('TARJETA DE DÉBITO', VentaPagoService::codigo($this->type(3, ' Tarjeta   de débito ')));
+        $this->assertNull(VentaPagoService::normalizarCodigo('   '));
     }
 
     public function test_unknown_customer_has_no_invented_document_number(): void
@@ -161,6 +204,11 @@ class VentaReglasTest extends TestCase
         $lot = (new Lote)->newFromBuilder(['id_lote' => '41', 'id_producto' => '8']);
         $this->expectException(\InvalidArgumentException::class);
         DetalleVentaLote::factory()->paraAsignacion($detail, $lot, '10');
+    }
+
+    private function type(int $id, string $name, string $state = 'ACTIVO'): TipoPago
+    {
+        return (new TipoPago)->newFromBuilder(['id_tipo_pago' => $id, 'nombre' => $name, 'estado' => $state]);
     }
 
     private function types(): array

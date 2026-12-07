@@ -7,6 +7,7 @@ use App\Http\Requests\CrearTipoPagoRequest;
 use App\Http\Requests\EliminarTipoPagoRequest;
 use App\Models\TipoPago;
 use App\Services\TipoPagoAdministracionService;
+use App\Services\VentaPagoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
@@ -23,16 +24,16 @@ class TipoPagoController extends Controller
 
     public function store(CrearTipoPagoRequest $request): RedirectResponse
     {
-        $codigo = $request->validated('medio');
         try {
-            $this->tipos->crear($codigo, $request->user());
+            $tipo = $this->tipos->crear($request->validated('nombre'), $request->user());
         } catch (PDOException $error) {
-            Log::error('No se pudo crear el método de pago.', ['tipo' => $error::class, 'codigo' => (string) $error->getCode()]);
+            Log::error('No se pudo agregar el método de pago.', ['tipo' => $error::class, 'codigo' => (string) $error->getCode()]);
 
-            return to_route('ventas.metodos-pago.index')->withErrors(['medio' => 'No se pudo crear el método de pago. Revisa el listado antes de volver a intentarlo.']);
+            return to_route('ventas.metodos-pago.index')->withInput($request->only('nombre'))
+                ->withErrors(['nombre' => 'No se pudo agregar el método de pago. Revisa el listado antes de volver a intentarlo.']);
         }
 
-        return to_route('ventas.metodos-pago.index')->with('status', TipoPagoAdministracionService::ETIQUETAS[$codigo].' creado y activo para las ventas.');
+        return to_route('ventas.metodos-pago.index')->with('status', 'Método '.VentaPagoService::etiqueta($tipo).' agregado y activo: ya se ofrece en Nueva venta.');
     }
 
     public function update(CambiarEstadoTipoPagoRequest $request, string $metodo): RedirectResponse
@@ -46,7 +47,7 @@ class TipoPagoController extends Controller
         }
 
         return to_route('ventas.metodos-pago.index')
-            ->with('status', 'Método '.$tipo->nombre.($tipo->estado === TipoPago::ACTIVE_STATUS ? ' activado.' : ' desactivado: ya no se ofrece en las ventas nuevas.'));
+            ->with('status', 'Método '.VentaPagoService::etiqueta($tipo).($tipo->estado === TipoPago::ACTIVE_STATUS ? ' activado.' : ' desactivado: ya no se ofrece en las ventas nuevas.'));
     }
 
     public function destroy(EliminarTipoPagoRequest $request, string $metodo): RedirectResponse

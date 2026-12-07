@@ -8,19 +8,24 @@ export function saleTotal(rows) {
     return previewTotal(rows.map((row) => ({ cantidad: row.cantidad, costo_unitario: row.precio_esperado })));
 }
 
-export function paymentCheck(mode, total, cash, qr) {
+export const CASH = 'EFECTIVO';
+
+/** Valida el cobro: un método por el total, o dos métodos distintos que sumen exactamente el total. */
+export function paymentCheck(split, total, lines) {
     const expected = moneyUnits(total);
     if (expected === 0n) { throw new Error('Total positivo requerido'); }
-    if (mode === 'EFECTIVO' || mode === 'QR') { return [{ medio: mode, monto: total }]; }
-    if (mode !== 'MIXTO') { throw new Error('Medio de pago inválido'); }
-    const a = moneyUnits(cash); const b = moneyUnits(qr);
+    const [first, second] = lines;
+    if (!first || !first.medio) { throw new Error('Medio de pago inválido'); }
+    if (!split) { return [{ medio: first.medio, monto: total }]; }
+    if (!second || !second.medio || second.medio === first.medio) { throw new Error('Elige dos métodos distintos'); }
+    const a = moneyUnits(first.monto); const b = moneyUnits(second.monto);
     if (a === 0n || b === 0n || a + b !== expected) { throw new Error('Los pagos deben completar el total exacto'); }
-    return [{ medio: 'EFECTIVO', monto: formatMoney(a) }, { medio: 'QR', monto: formatMoney(b) }];
+    return [{ medio: first.medio, monto: formatMoney(a) }, { medio: second.medio, monto: formatMoney(b) }];
 }
 
-export function qrRemainder(total, cash) {
-    const remainder = moneyUnits(total) - moneyUnits(cash);
-    if (remainder <= 0n) { throw new Error('El pago mixto requiere un saldo QR positivo'); }
+export function paymentRemainder(total, first) {
+    const remainder = moneyUnits(total) - moneyUnits(first);
+    if (remainder <= 0n) { throw new Error('El pago dividido requiere un saldo positivo'); }
     return formatMoney(remainder);
 }
 
@@ -28,25 +33,33 @@ export function initializeSaleForm(form) {
     const rows = []; let sequence = 0; let total = '0.0000';
     const container = form.querySelector('[data-sale-lines]');
     const totalOutput = form.querySelector('[data-sale-total]');
-    const mode = form.querySelector('[data-sale-payment-mode]');
-    const cashGroup = form.querySelector('[data-sale-payment="EFECTIVO"]');
-    const qrGroup = form.querySelector('[data-sale-payment="QR"]');
-    const cash = cashGroup.querySelector('[data-sale-payment-amount]');
-    const qr = qrGroup.querySelector('[data-sale-payment-amount]');
+    const split = form.querySelector('[data-sale-payment-split]');
+    const lines = [...form.querySelectorAll('[data-sale-payment-line]')].map((group) => ({ group, method: group.querySelector('[data-sale-payment-method]'),
+        amount: group.querySelector('[data-sale-payment-amount]'), reference: group.querySelector('[data-sale-payment-reference]') }));
+    const completeRemainder = form.querySelector('[data-sale-complete-remainder]');
     const paymentStatus = form.querySelector('[data-sale-payment-status]');
     const submit = form.querySelector('[data-product-submit]');
     const status = form.querySelector('[data-sale-search-status]');
     const change = () => form.dispatchEvent(new Event('input', { bubbles: true }));
     const updatePayments = () => {
-        for (const [group, enabled] of [[cashGroup, mode.value !== 'QR'], [qrGroup, mode.value !== 'EFECTIVO']]) {
-            group.disabled = !enabled; group.hidden = !enabled;
+        const divided = split.value === 'DIVIDIDO';
+        lines.forEach((line, index) => {
+            const enabled = index === 0 || divided;
+            line.group.disabled = !enabled; line.group.hidden = !enabled;
+            line.amount.readOnly = !divided;
+            const cash = line.method.value === CASH;
+            line.reference.hidden = cash; line.reference.querySelector('input').disabled = cash;
+        });
+        if (!divided) { lines[0].amount.value = total; }
+        completeRemainder.hidden = !divided;
+        try {
+            paymentCheck(divided, total, lines.map((line) => ({ medio: line.method.value, monto: line.amount.value })));
+            paymentStatus.textContent = 'Pago completo: Bs ' + total + '. Confirma solo los importes efectivamente recibidos.';
+        } catch (error) {
+            paymentStatus.textContent = error.message === 'Elige dos métodos distintos'
+                ? 'Elige dos métodos distintos para dividir el cobro.'
+                : 'Los pagos deben completar exactamente Bs ' + total + '. No se admite crédito ni pagos parciales.';
         }
-        cash.readOnly = mode.value !== 'MIXTO'; qr.readOnly = mode.value !== 'MIXTO';
-        if (mode.value === 'EFECTIVO') { cash.value = total; }
-        if (mode.value === 'QR') { qr.value = total; }
-        form.querySelector('[data-sale-complete-qr]').hidden = mode.value !== 'MIXTO';
-        try { paymentCheck(mode.value, total, cash.value, qr.value); paymentStatus.textContent = 'Pago completo: Bs ' + total + '. Confirma solo los importes efectivamente recibidos.'; }
-        catch { paymentStatus.textContent = 'Los pagos deben completar exactamente Bs ' + total + '. No se admite crédito ni pagos parciales.'; }
     };
     const update = () => {
         try {
@@ -104,10 +117,11 @@ export function initializeSaleForm(form) {
     }));
     initializeClientPicker(form, change);
     form.querySelector('[data-sale-search]').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); form.querySelector('[data-sale-search-button]').click(); } });
-    mode.addEventListener('change', updatePayments); cash.addEventListener('input', updatePayments); qr.addEventListener('input', updatePayments);
-    form.querySelector('[data-sale-complete-qr]').addEventListener('click', () => {
-        try { qr.value = qrRemainder(total, cash.value); updatePayments(); change(); }
-        catch { paymentStatus.textContent = 'El efectivo debe ser positivo y menor al total para completar el saldo en QR.'; }
+    split.addEventListener('change', updatePayments);
+    lines.forEach((line) => { line.method.addEventListener('change', updatePayments); line.amount.addEventListener('input', updatePayments); });
+    completeRemainder.addEventListener('click', () => {
+        try { lines[1].amount.value = paymentRemainder(total, lines[0].amount.value); updatePayments(); change(); }
+        catch { paymentStatus.textContent = 'El primer pago debe ser positivo y menor al total para completar el saldo en el segundo.'; }
     });
     try { JSON.parse(form.querySelector('[data-sale-initial]').textContent).forEach((row) => add(row.unidad, row, false)); }
     catch { status.textContent = 'Revisa las presentaciones del carrito.'; }

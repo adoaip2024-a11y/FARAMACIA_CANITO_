@@ -9,7 +9,6 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\Attributes\FailOnUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 #[FailOnUnknownFields]
@@ -62,9 +61,9 @@ class ConfirmarVentaRequest extends FormRequest
             'detalles.*.id_unidad_comercial' => ['required', $id],
             'detalles.*.cantidad' => ['required', $cantidad],
             'detalles.*.precio_esperado' => ['required', $importe],
-            'pagos' => ['required', 'array', 'min:1', 'max:2'],
+            'pagos' => ['required', 'array', 'min:1', 'max:'.VentaPagoService::MAXIMO_LINEAS],
             'pagos.*' => ['required', 'array:medio,monto,referencia_pago'],
-            'pagos.*.medio' => ['required', Rule::in(VentaPagoService::MEDIOS)],
+            'pagos.*.medio' => ['required', 'string', 'max:255'],
             'pagos.*.monto' => ['required', $importe],
             'pagos.*.referencia_pago' => ['nullable', 'string', 'max:255'],
         ];

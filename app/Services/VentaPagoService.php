@@ -7,9 +7,19 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
+/**
+ * Cobro de las ventas con los métodos registrados en Métodos de pago. Cada método se reconoce por su nombre
+ * normalizado (mayúsculas y espacios simples): EFECTIVO, QR, TARJETA… Una venta se paga con uno o con dos métodos
+ * distintos y activos, por el total exacto: sin pagos parciales ni crédito.
+ */
 class VentaPagoService
 {
-    public const MEDIOS = ['EFECTIVO', 'QR'];
+    public const EFECTIVO = 'EFECTIVO';
+
+    public const MAXIMO_LINEAS = 2;
+
+    /** Nombres de los métodos que ya existían antes de poder agregarlos desde la pantalla. */
+    public const ETIQUETAS = ['EFECTIVO' => 'Efectivo', 'QR' => 'QR'];
 
     public function __construct(private readonly ImporteCompraService $importes) {}
 
@@ -34,39 +44,53 @@ class VentaPagoService
     {
         $resultado = [];
         foreach ($tipos as $tipo) {
-            $codigo = $this->codigo($tipo);
+            $codigo = self::codigo($tipo);
             if ($codigo === null) {
                 continue;
             }
             if (isset($resultado[$codigo])) {
-                throw ValidationException::withMessages(['pagos' => 'Hay métodos de pago duplicados. Revisa el catálogo antes de vender.']);
+                throw ValidationException::withMessages(['pagos' => 'Hay métodos de pago duplicados. Revísalos en Métodos de pago antes de vender.']);
             }
             $resultado[$codigo] = $tipo;
         }
-        if (count($resultado) !== 2) {
-            throw ValidationException::withMessages(['pagos' => 'Deben estar configurados los métodos Efectivo y QR antes de confirmar ventas.']);
+        if ($resultado === []) {
+            throw ValidationException::withMessages(['pagos' => 'No hay métodos de pago registrados. Agrega al menos uno en Métodos de pago antes de vender.']);
         }
-        ksort($resultado, SORT_STRING);
+        uksort($resultado, static fn (string $a, string $b): int => [$a !== self::EFECTIVO, $a] <=> [$b !== self::EFECTIVO, $b]);
 
         return $resultado;
     }
 
-    /** Medio de venta que representa el registro, reconocido por su nombre: EFECTIVO, QR o ninguno. */
-    public function codigo(TipoPago $tipo): ?string
+    /** Código con el que la venta reconoce el método: su nombre en mayúsculas y con espacios simples. */
+    public static function codigo(TipoPago $tipo): ?string
     {
-        $codigo = Str::upper(trim((string) $tipo->nombre));
+        return self::normalizarCodigo((string) $tipo->nombre);
+    }
 
-        return in_array($codigo, self::MEDIOS, true) ? $codigo : null;
+    public static function normalizarCodigo(string $nombre): ?string
+    {
+        $codigo = Str::upper(Str::squish($nombre));
+
+        return $codigo === '' ? null : $codigo;
+    }
+
+    /** Nombre para mostrar: Efectivo y QR conservan su forma habitual; el resto, tal como se registró. */
+    public static function etiqueta(TipoPago $tipo): string
+    {
+        return self::ETIQUETAS[self::codigo($tipo)] ?? Str::squish((string) $tipo->nombre);
     }
 
     /** @return array<string,array{medio:string,monto:string,referencia_pago:?string}> */
     public function normalizar(array $pagos): array
     {
+        if (count($pagos) > self::MAXIMO_LINEAS) {
+            throw ValidationException::withMessages(['pagos' => 'Utiliza uno o dos métodos de pago distintos.']);
+        }
         $resultado = [];
         foreach ($pagos as $pago) {
-            $medio = $pago['medio'] ?? null;
-            if (! is_string($medio) || ! in_array($medio, self::MEDIOS, true) || isset($resultado[$medio])) {
-                throw ValidationException::withMessages(['pagos' => 'Utiliza Efectivo, QR o una línea de cada uno.']);
+            $medio = is_array($pago) && is_string($pago['medio'] ?? null) ? self::normalizarCodigo($pago['medio']) : null;
+            if ($medio === null || mb_strlen($medio) > 255 || isset($resultado[$medio])) {
+                throw ValidationException::withMessages(['pagos' => 'Utiliza uno o dos métodos de pago distintos.']);
             }
             $monto = $this->importes->importe($pago['monto'] ?? null, 'pagos');
             if ($monto === '0.0000') {
@@ -91,7 +115,7 @@ class VentaPagoService
     {
         $normalizados = $this->normalizar($pagos);
         foreach ($normalizados as $codigo => $pago) {
-            if (! isset($catalogo[$codigo]) || $catalogo[$codigo]->estado !== 'ACTIVO') {
+            if (! isset($catalogo[$codigo]) || $catalogo[$codigo]->estado !== TipoPago::ACTIVE_STATUS) {
                 throw ValidationException::withMessages(['pagos' => 'El método de pago seleccionado no está activo.']);
             }
         }

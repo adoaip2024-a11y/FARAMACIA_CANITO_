@@ -61,7 +61,7 @@ class TipoPagoAdministracionTest extends TestCase
     public static function rutasAdministrativas(): iterable
     {
         yield 'listado' => ['GET', self::BASE, []];
-        yield 'crear' => ['POST', self::BASE, ['medio' => 'QR']];
+        yield 'agregar' => ['POST', self::BASE, ['nombre' => 'Tarjeta']];
         yield 'cambiar estado' => ['PATCH', self::BASE.'/1', ['estado' => 'INACTIVO']];
         yield 'eliminar' => ['DELETE', self::BASE.'/1', []];
     }
@@ -87,7 +87,7 @@ class TipoPagoAdministracionTest extends TestCase
         $objetivo = ['usuario' => $admin, 'empleado' => $admin->empleado, 'rol' => $admin->rol][$origen];
         $objetivo->estado = 'INACTIVO';
 
-        $this->actingAs($admin)->post(self::BASE, ['medio' => 'EFECTIVO'])->assertRedirectToRoute('login');
+        $this->actingAs($admin)->post(self::BASE, ['nombre' => 'Tarjeta'])->assertRedirectToRoute('login');
         $this->assertGuest();
         $this->assertDatabaseEmpty('tipo_pago');
     }
@@ -103,7 +103,7 @@ class TipoPagoAdministracionTest extends TestCase
 
         try {
             match ($operacion) {
-                'crear' => $servicio->crear('QR', $vendedor),
+                'crear' => $servicio->crear('Tarjeta', $vendedor),
                 'cambiarEstado' => $servicio->cambiarEstado(1, 'INACTIVO', $vendedor),
                 'eliminar' => $servicio->eliminar(1, $vendedor),
             };
@@ -113,46 +113,56 @@ class TipoPagoAdministracionTest extends TestCase
         }
     }
 
-    public function test_missing_methods_are_created_from_the_screen_until_sales_are_ready(): void
+    public function test_methods_are_added_from_the_screen_and_become_available_for_sales(): void
     {
         $this->actingAs($this->cuenta());
         $this->get(self::BASE)->assertOk()->assertSee('Métodos de pago')->assertSee('No hay métodos de pago registrados.')
-            ->assertSee('Falta configurar <strong>Efectivo y QR</strong>. Las ventas no se pueden confirmar hasta crearlos.', false)
-            ->assertSee('Crear Efectivo')->assertSee('Crear QR')->assertSee('name="_token"', false)->assertDontSee('Listo para vender');
+            ->assertSee('No hay métodos de pago. Agrega al menos uno, por ejemplo Efectivo, para empezar a vender.')
+            ->assertSee('Agregar método de pago')->assertSee('name="nombre"', false)->assertSee('<option value="Tarjeta"></option>', false)
+            ->assertSee('name="_token"', false)->assertDontSee('Listo para vender');
 
-        $this->post(self::BASE, ['medio' => 'EFECTIVO'])->assertRedirect(self::BASE)->assertSessionHas('status', 'Efectivo creado y activo para las ventas.');
-        $this->get(self::BASE)->assertOk()->assertDontSee('Crear Efectivo')->assertSee('Crear QR')->assertDontSee('Listo para vender')
-            ->assertSee('Falta configurar <strong>QR</strong>. Las ventas no se pueden confirmar hasta crearlo.', false)
-            ->assertSee('Se ofrece en Nueva venta.');
+        $this->post(self::BASE, ['nombre' => '  Tarjeta   de débito '])->assertRedirect(self::BASE)
+            ->assertSessionHas('status', 'Método Tarjeta de débito agregado y activo: ya se ofrece en Nueva venta.');
+        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender con Tarjeta de débito.')->assertSee('Se ofrece en Nueva venta.');
 
-        $this->post(self::BASE, ['medio' => 'QR'])->assertRedirect(self::BASE)->assertSessionHas('status', 'QR creado y activo para las ventas.');
-        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender: Efectivo y QR están activos.')->assertDontSee('Falta configurar')
-            ->assertDontSee('Confirmar eliminación');
+        $this->post(self::BASE, ['nombre' => 'EFECTIVO'])->assertRedirect(self::BASE)->assertSessionHas('status', 'Método Efectivo agregado y activo: ya se ofrece en Nueva venta.');
+        $this->post(self::BASE, ['nombre' => 'QR'])->assertRedirect(self::BASE);
+        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender con Tarjeta de débito, Efectivo y QR.');
 
-        $this->assertSame([['EFECTIVO', 'ACTIVO'], ['QR', 'ACTIVO']], $this->catalogo());
-        $this->assertSame(['EFECTIVO', 'QR'], array_keys(app(VentaPagoService::class)->catalogo()));
+        $this->assertSame([['Tarjeta de débito', 'ACTIVO'], ['EFECTIVO', 'ACTIVO'], ['QR', 'ACTIVO']], $this->catalogo());
+        $this->assertSame(['EFECTIVO', 'QR', 'TARJETA DE DÉBITO'], array_keys(app(VentaPagoService::class)->catalogo()));
     }
 
-    public function test_an_existing_method_is_not_created_twice_regardless_of_case_or_spaces(): void
+    #[TestWith([' efectivo ', 'EFECTIVO', 'Ya existe el método Efectivo. Puedes activarlo o desactivarlo en la lista.'])]
+    #[TestWith(['Tarjeta', '  tarjeta ', 'Ya existe el método Tarjeta. Puedes activarlo o desactivarlo en la lista.'])]
+    #[TestWith(['Tarjeta de débito', 'TARJETA  DE DÉBITO', 'Ya existe el método Tarjeta de débito. Puedes activarlo o desactivarlo en la lista.'])]
+    public function test_an_existing_method_is_not_added_twice_regardless_of_case_or_spaces(string $existente, string $nuevo, string $mensaje): void
     {
-        $this->tipo(' efectivo ');
+        $this->tipo($existente, 'INACTIVO');
         $this->actingAs($this->cuenta());
 
-        $this->from(self::BASE)->post(self::BASE, ['medio' => 'EFECTIVO'])->assertRedirect(self::BASE)
-            ->assertSessionHasErrors(['medio' => 'Efectivo ya está configurado.']);
+        $this->from(self::BASE)->post(self::BASE, ['nombre' => $nuevo])->assertRedirect(self::BASE)->assertSessionHasErrors(['nombre' => $mensaje]);
 
-        $this->assertSame([[' efectivo ', 'ACTIVO']], $this->catalogo());
+        $this->assertSame([[$existente, 'INACTIVO']], $this->catalogo());
     }
 
     /** @param array<string, mixed> $datos */
-    #[TestWith([['medio' => 'TARJETA'], 'medio'])]
-    #[TestWith([['medio' => 'efectivo'], 'medio'])]
-    #[TestWith([[], 'medio'])]
-    #[TestWith([['medio' => ['QR']], 'medio'])]
-    #[TestWith([['medio' => 'QR', 'nombre' => 'Otro'], 'nombre'])]
-    public function test_only_cash_or_qr_can_be_created(array $datos, string $campo): void
+    #[TestWith([[], 'nombre'])]
+    #[TestWith([['nombre' => '   '], 'nombre'])]
+    #[TestWith([['nombre' => ['Tarjeta']], 'nombre'])]
+    #[TestWith([['nombre' => 'Tarjeta', 'estado' => 'INACTIVO'], 'estado'])]
+    #[TestWith([['nombre' => 'Tarjeta', 'medio' => 'QR'], 'medio'])]
+    public function test_invalid_names_or_unknown_fields_add_nothing(array $datos, string $campo): void
     {
         $this->actingAs($this->cuenta())->postJson(self::BASE, $datos)->assertUnprocessable()->assertJsonValidationErrors($campo);
+
+        $this->assertDatabaseEmpty('tipo_pago');
+    }
+
+    public function test_a_name_longer_than_the_column_is_rejected(): void
+    {
+        $this->actingAs($this->cuenta())->postJson(self::BASE, ['nombre' => str_repeat('a', 256)])->assertUnprocessable()
+            ->assertJsonValidationErrors(['nombre' => 'El nombre no debe superar los 255 caracteres.']);
 
         $this->assertDatabaseEmpty('tipo_pago');
     }
@@ -165,12 +175,13 @@ class TipoPagoAdministracionTest extends TestCase
 
         $this->patch(self::BASE.'/2', ['estado' => 'INACTIVO'])->assertRedirect(self::BASE)
             ->assertSessionHas('status', 'Método QR desactivado: ya no se ofrece en las ventas nuevas.');
-        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender: las ventas se cobran solo con Efectivo.')
-            ->assertSee('No se ofrece mientras esté inactivo.')->assertSee('aria-label="Activar QR"', false)->assertSee('aria-label="Desactivar EFECTIVO"', false);
+        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender con Efectivo.')
+            ->assertSee('No se ofrece mientras esté inactivo.')->assertSee('aria-label="Activar QR"', false)->assertSee('aria-label="Desactivar Efectivo"', false);
 
-        $this->patch(self::BASE.'/1', ['estado' => 'INACTIVO'])->assertRedirect(self::BASE);
+        $this->patch(self::BASE.'/1', ['estado' => 'INACTIVO'])->assertRedirect(self::BASE)
+            ->assertSessionHas('status', 'Método Efectivo desactivado: ya no se ofrece en las ventas nuevas.');
         $this->get(self::BASE)->assertOk()->assertDontSee('Listo para vender')
-            ->assertSee('Efectivo y QR están desactivados: no se puede cobrar ninguna venta. Activa al menos uno.');
+            ->assertSee('Todos los métodos están desactivados: no se puede cobrar ninguna venta. Activa al menos uno.');
         $this->assertSame([['EFECTIVO', 'INACTIVO'], ['QR', 'INACTIVO']], $this->catalogo());
 
         $this->patch(self::BASE.'/2', ['estado' => 'ACTIVO'])->assertRedirect(self::BASE)->assertSessionHas('status', 'Método QR activado.');
@@ -206,56 +217,45 @@ class TipoPagoAdministracionTest extends TestCase
     {
         $this->tipo('EFECTIVO');
         $this->tipo('QR');
-        $this->tipo('Efectivo');
+        $this->tipo('Efectivo ');
         $this->pago(1);
+        $this->pago(2);
         $this->actingAs($this->cuenta());
 
-        $this->get(self::BASE)->assertOk()->assertSee('Hay más de un registro para <strong>Efectivo</strong> y las ventas quedan bloqueadas.', false)
-            ->assertSee('Duplicado: bloquea las ventas.')->assertDontSee('Listo para vender')
-            ->assertSee('aria-label="Confirmar eliminación de Efectivo"', false)->assertDontSee('aria-label="Confirmar eliminación de EFECTIVO"', false)
-            ->assertDontSee('aria-label="Confirmar eliminación de QR"', false);
+        $pagina = $this->get(self::BASE)->assertOk()->assertSee('Hay más de un registro para <strong>Efectivo</strong> y las ventas quedan bloqueadas.', false)
+            ->assertDontSee('Listo para vender')->getContent();
+        $this->assertSame(2, substr_count($pagina, 'Duplicado: bloquea las ventas.'));
+        $this->assertSame(1, substr_count($pagina, 'name="_method" value="DELETE"'));
 
         $this->from(self::BASE)->delete(self::BASE.'/1')->assertRedirect(self::BASE)
             ->assertSessionHasErrors(['eliminar' => 'Este método tiene pagos registrados. Puedes desactivarlo, pero no eliminarlo.']);
         $this->delete(self::BASE.'/3')->assertRedirect(self::BASE)->assertSessionHas('status', 'Método de pago sin pagos eliminado correctamente.');
 
         $this->assertSame([['EFECTIVO', 'ACTIVO'], ['QR', 'ACTIVO']], $this->catalogo());
-        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender: Efectivo y QR están activos.');
+        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender con Efectivo y QR.');
     }
 
-    public function test_the_only_record_of_a_sale_method_is_kept_even_without_payments(): void
+    public function test_any_method_without_payments_can_be_deleted_and_methods_with_payments_are_kept(): void
     {
         $this->tipo('EFECTIVO');
         $this->tipo('QR');
+        $this->tipo('Transferencia');
+        $this->pago(1);
+        $this->pago(3);
         $this->actingAs($this->cuenta());
 
-        $this->from(self::BASE)->delete(self::BASE.'/2')->assertRedirect(self::BASE)
-            ->assertSessionHasErrors(['eliminar' => 'QR es necesario para cobrar las ventas. Puedes desactivarlo, pero no eliminarlo.']);
+        $this->get(self::BASE)->assertOk()->assertSee('aria-label="Confirmar eliminación de QR"', false)
+            ->assertDontSee('aria-label="Confirmar eliminación de Efectivo"', false)->assertDontSee('aria-label="Confirmar eliminación de Transferencia"', false);
 
-        $this->assertSame([['EFECTIVO', 'ACTIVO'], ['QR', 'ACTIVO']], $this->catalogo());
-    }
+        $this->delete(self::BASE.'/2')->assertRedirect(self::BASE);
+        $this->from(self::BASE)->delete(self::BASE.'/3')->assertSessionHasErrors('eliminar');
 
-    public function test_methods_the_sale_does_not_use_are_listed_and_deleted_only_without_payments(): void
-    {
-        $this->tipo('EFECTIVO');
-        $this->tipo('QR');
-        $this->tipo('TARJETA');
-        $this->tipo('TRANSFERENCIA');
-        $this->pago(4);
-        $this->actingAs($this->cuenta());
-
-        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender: Efectivo y QR están activos.')
-            ->assertSee('No se usa: la venta solo acepta Efectivo y QR.')->assertSee('aria-label="Confirmar eliminación de TARJETA"', false)
-            ->assertDontSee('aria-label="Confirmar eliminación de TRANSFERENCIA"', false);
-
-        $this->delete(self::BASE.'/3')->assertRedirect(self::BASE);
-        $this->from(self::BASE)->delete(self::BASE.'/4')->assertSessionHasErrors('eliminar');
-
-        $this->assertSame([['EFECTIVO', 'ACTIVO'], ['QR', 'ACTIVO'], ['TRANSFERENCIA', 'ACTIVO']], $this->catalogo());
+        $this->assertSame([['EFECTIVO', 'ACTIVO'], ['Transferencia', 'ACTIVO']], $this->catalogo());
+        $this->get(self::BASE)->assertOk()->assertSee('Listo para vender con Efectivo y Transferencia.');
     }
 
     /** @param array<string, string> $datos */
-    #[TestWith(['POST', '', ['medio' => 'QR']])]
+    #[TestWith(['POST', '', ['nombre' => 'QR']])]
     #[TestWith(['PATCH', '/1', ['estado' => 'INACTIVO']])]
     #[TestWith(['DELETE', '/1', []])]
     public function test_mutations_require_csrf(string $metodo, string $sufijo, array $datos): void
