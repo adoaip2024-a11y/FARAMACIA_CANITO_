@@ -2111,6 +2111,26 @@ fieldset.catalog-panel .catalog-form-grid > p {
     }
 }
 
+.lote-estado details {
+    margin-top: 14px;
+}
+
+.lote-estado summary {
+    width: fit-content;
+    color: #087e80;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.lote-estado details[open] form {
+    margin-top: 12px;
+}
+
+.lote-estado .catalog-notice {
+    margin-top: 14px;
+}
+
 .receipt-page {
     min-height: 100svh;
     padding: 28px 24px 56px;
