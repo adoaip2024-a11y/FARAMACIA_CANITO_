@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\BuscarVentaRequest;
 use App\Http\Requests\ConfirmarVentaRequest;
 use App\Models\Cliente;
+use App\Models\TipoPago;
 use App\Services\ClienteVentaService;
 use App\Services\VentaConfirmacionService;
 use App\Services\VentaConsultaService;
@@ -39,6 +40,10 @@ class VentaController extends Controller
         } catch (ValidationException $error) {
             $errorCatalogo = array_values($error->errors())[0][0];
         }
+        $mediosActivos = array_keys(array_filter($tipos, static fn (TipoPago $tipo): bool => $tipo->estado === TipoPago::ACTIVE_STATUS));
+        if ($errorCatalogo === null && $mediosActivos === []) {
+            $errorCatalogo = 'Efectivo y QR están desactivados. Activa al menos uno en Métodos de pago antes de vender.';
+        }
         $clientes = $this->clientes->registrados();
         $cliente = null;
         $id = $request->old('id_cliente');
@@ -47,7 +52,7 @@ class VentaController extends Controller
         }
 
         return view('ventas.form', ['seleccionadas' => $this->consulta->seleccionadas(array_values($ids)), 'comprobante' => 'CAN-'.Str::ulid(),
-            'tipos' => $tipos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente, 'clientes' => $clientes]);
+            'tipos' => $tipos, 'mediosActivos' => $mediosActivos, 'errorCatalogo' => $errorCatalogo, 'clienteSeleccionado' => $cliente, 'clientes' => $clientes]);
     }
 
     public function presentaciones(BuscarVentaRequest $request): JsonResponse

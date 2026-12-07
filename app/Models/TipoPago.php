@@ -14,6 +14,10 @@ class TipoPago extends Model
     /** @use HasFactory<TipoPagoFactory> */
     use HasFactory;
 
+    public const ACTIVE_STATUS = 'ACTIVO';
+
+    public const INACTIVE_STATUS = 'INACTIVO';
+
     public $timestamps = false;
 
     protected $table = 'tipo_pago';
