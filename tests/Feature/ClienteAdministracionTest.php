@@ -222,7 +222,7 @@ class ClienteAdministracionTest extends TestCase
         $ruta = self::BASE.'/'.$ana->getKey();
 
         $this->get($ruta)->assertOk()->assertSee('5 de 6')->assertSeeInOrder(['CAN-006', 'CAN-005', 'CAN-004', 'CAN-003', 'CAN-002'])
-            ->assertDontSee('CAN-001')->assertSee('06/12/2026 09:30:00')->assertSee('6.5000')
+            ->assertDontSee('CAN-001')->assertSee('06/12/2026 09:30:00')->assertSee('6.50')->assertDontSee('6.5000')
             ->assertSee('No se elimina: tiene ventas registradas.')->assertDontSee('Eliminar cliente sin ventas');
         $this->get($ruta.'/editar')->assertOk()->assertSee('Este cliente tiene 6 ventas registradas.');
         $this->deleteJson($ruta)->assertUnprocessable()

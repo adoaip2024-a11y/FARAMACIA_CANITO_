@@ -112,6 +112,17 @@ class UnidadComercialAdministracionTest extends TestCase
         $this->assertMatchesRegularExpression('/id="id_unidad_fraccionamiento"[^>]*disabled/', $response->getContent());
     }
 
+    public function test_edit_form_shows_the_stored_price_with_two_decimals(): void
+    {
+        $producto = $this->producto();
+        $producto->unidadesComerciales->first(static fn (UnidadComercial $unidad): bool => (string) $unidad->getKey() === '12')->precio_venta = '12.5000';
+        $this->mock(ProductoConsultaService::class)->shouldReceive('detalle')->once()->with('7')->andReturn($producto);
+        $this->mock(UnidadComercialHistorialService::class)->shouldReceive('estructuraProtegida')->andReturn(false);
+
+        $this->actingAs($this->account())->get('/catalogo/productos/7/presentaciones/12/editar')->assertOk()
+            ->assertSee('id="precio_venta" name="precio_venta" type="text" inputmode="decimal" value="12.50"', false)->assertDontSee('12.5000');
+    }
+
     public function test_edit_form_lets_a_pending_presentation_be_approved_with_its_package_type(): void
     {
         $this->productoDevuelto();
