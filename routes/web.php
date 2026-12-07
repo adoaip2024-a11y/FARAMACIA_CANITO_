@@ -6,10 +6,12 @@ use App\Http\Controllers\CatalogoFarmaceuticoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CompraController;
+use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EstanteController;
 use App\Http\Controllers\FilaController;
 use App\Http\Controllers\InventarioController;
+use App\Http\Controllers\PersonalController;
 use App\Http\Controllers\PosicionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
@@ -34,6 +36,24 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)
         ->middleware(['active.account', 'administrator'])
         ->name('dashboard');
+
+    Route::prefix('cuenta')->name('cuenta.')->middleware('active.account')->controller(CuentaController::class)->group(function (): void {
+        Route::get('/contrasena', 'editarContrasena')->name('contrasena.edit');
+        Route::patch('/contrasena', 'actualizarContrasena')->name('contrasena.update');
+    });
+
+    Route::prefix('personal')->name('personal.')->middleware(['active.account', 'administrator'])
+        ->controller(PersonalController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::get('/nuevo', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{empleado}', 'show')->whereNumber('empleado')->name('show');
+            Route::get('/{empleado}/editar', 'edit')->whereNumber('empleado')->name('edit');
+            Route::patch('/{empleado}', 'update')->whereNumber('empleado')->name('update');
+            Route::post('/{empleado}/cuenta', 'crearCuenta')->whereNumber('empleado')->name('cuenta.store');
+            Route::patch('/{empleado}/cuenta', 'cambiarCuenta')->whereNumber('empleado')->name('cuenta.update');
+            Route::patch('/{empleado}/cuenta/contrasena', 'restablecerContrasena')->whereNumber('empleado')->name('cuenta.contrasena');
+        });
 
     Route::prefix('ventas')->name('ventas.')->middleware(['active.account', 'administrator'])->group(function (): void {
         Route::get('/', [VentaController::class, 'index'])->name('index');

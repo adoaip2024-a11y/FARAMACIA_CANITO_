@@ -214,6 +214,12 @@
                                 <dt><x-icon name="shield" class="size-5" />Rol de acceso</dt>
                                 <dd>{{ $user->rol->nombre }}</dd>
                             </div>
+                            @if(\Illuminate\Support\Facades\Route::has('cuenta.contrasena.edit'))
+                                <div>
+                                    <dt><x-icon name="lock" class="size-5" />Contraseña</dt>
+                                    <dd><a class="catalog-detail-link" href="{{ route('cuenta.contrasena.edit') }}">Cambiar contraseña</a></dd>
+                                </div>
+                            @endif
                         </dl>
                         <p class="dashboard-secure-caption"><x-icon name="lock" class="size-4" />Sesión protegida</p>
                     </section>
