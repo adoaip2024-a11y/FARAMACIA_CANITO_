@@ -30,7 +30,8 @@ class Empleado extends Model
 
     public function fullName(): string
     {
-        return trim("{$this->nombre} {$this->paterno} {$this->materno}");
+        return implode(' ', array_filter(array_map(static fn (?string $parte): string => trim((string) $parte), [$this->nombre, $this->paterno, $this->materno]),
+            static fn (string $parte): bool => $parte !== ''));
     }
 
     /** @return array<string, string> */
