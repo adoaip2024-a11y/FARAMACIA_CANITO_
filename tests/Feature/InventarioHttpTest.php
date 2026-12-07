@@ -80,6 +80,8 @@ class InventarioHttpTest extends TestCase
         yield ['POST', '/inventario/productos/7/ajustes'];
         yield ['POST', '/inventario/productos/7/salidas-fifo'];
         yield ['POST', '/inventario/productos/7/aperturas'];
+        yield ['POST', '/inventario/productos/7/lotes/11/bloqueo'];
+        yield ['POST', '/inventario/productos/7/lotes/11/desbloqueo'];
     }
 
     #[DataProvider('endpoints')]
@@ -265,6 +267,8 @@ class InventarioHttpTest extends TestCase
     #[TestWith(['/inventario/productos/7/salidas-fifo'])]
     #[TestWith(['/inventario/productos/7/aperturas'])]
     #[TestWith(['/inventario/productos/7/matriz'])]
+    #[TestWith(['/inventario/productos/7/lotes/11/bloqueo'])]
+    #[TestWith(['/inventario/productos/7/lotes/11/desbloqueo'])]
     public function test_every_write_endpoint_rejects_missing_csrf(string $path): void
     {
         $this->app->bind(PreventRequestForgery::class, fn (): PreventRequestForgery => new class($this->app, $this->app->make('encrypter')) extends PreventRequestForgery

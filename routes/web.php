@@ -91,6 +91,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/productos/{producto}/lotes/nuevo', [InventarioController::class, 'create'])->whereNumber('producto')->name('lotes.create');
         Route::post('/productos/{producto}/lotes', [InventarioController::class, 'store'])->whereNumber('producto')->name('lotes.store');
         Route::get('/productos/{producto}/lotes/{lote}', [InventarioController::class, 'lote'])->whereNumber(['producto', 'lote'])->name('lotes.show');
+        Route::post('/productos/{producto}/lotes/{lote}/bloqueo', [InventarioController::class, 'bloquear'])->whereNumber(['producto', 'lote'])->name('lotes.bloquear');
+        Route::post('/productos/{producto}/lotes/{lote}/desbloqueo', [InventarioController::class, 'desbloquear'])->whereNumber(['producto', 'lote'])->name('lotes.desbloquear');
         Route::post('/productos/{producto}/matriz', [InventarioController::class, 'matriz'])->whereNumber('producto')->name('matriz.store');
         Route::post('/productos/{producto}/ajustes', [InventarioController::class, 'ajuste'])->whereNumber('producto')->name('ajustes.store');
         Route::post('/productos/{producto}/salidas-fifo', [InventarioController::class, 'salida'])->whereNumber('producto')->name('salidas.store');

@@ -9,6 +9,7 @@ use App\Services\CatalogoAuxiliarService;
 use App\Services\InventarioConsultaService;
 use App\Services\InventarioMatrizService;
 use App\Services\InventarioMovimientoService;
+use App\Services\LoteEstadoService;
 use App\Services\LoteRegistroService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,7 @@ class InventarioController extends Controller
         private readonly LoteRegistroService $lotes,
         private readonly InventarioMovimientoService $movimientos,
         private readonly InventarioMatrizService $matriz,
+        private readonly LoteEstadoService $estados,
     ) {}
 
     public function index(BuscarInventarioRequest $request): View
@@ -48,7 +50,27 @@ class InventarioController extends Controller
 
     public function lote(string $producto, string $lote): View
     {
-        return view('inventario.lote', $this->inventario->lote($producto, $lote) + ['claveAjuste' => (string) Str::uuid(), 'claveApertura' => (string) Str::uuid()]);
+        $datos = $this->inventario->lote($producto, $lote);
+        $datos['lote']->setRelation('producto', $datos['producto']);
+
+        return view('inventario.lote', $datos + ['claveAjuste' => (string) Str::uuid(), 'claveApertura' => (string) Str::uuid(),
+            'impedimentoDesbloqueo' => $datos['lote']->estado === 'BLOQUEADO' ? $this->estados->impedimentoParaDesbloquear($datos['lote']) : null]);
+    }
+
+    public function bloquear(Request $request, string $producto, string $lote): RedirectResponse
+    {
+        $this->estados->bloquear($producto, $lote, $request->user());
+
+        return to_route('inventario.lotes.show', ['producto' => $producto, 'lote' => $lote])
+            ->with('status', 'Lote bloqueado. No se usará en ventas ni en salidas FIFO hasta que lo desbloquees. Sus existencias no cambian.');
+    }
+
+    public function desbloquear(Request $request, string $producto, string $lote): RedirectResponse
+    {
+        $this->estados->desbloquear($producto, $lote, $request->user());
+
+        return to_route('inventario.lotes.show', ['producto' => $producto, 'lote' => $lote])
+            ->with('status', 'Lote desbloqueado. Vuelve a usarse en ventas y salidas FIFO por orden de vencimiento.');
     }
 
     public function create(string $producto): View
