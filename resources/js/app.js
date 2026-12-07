@@ -18,6 +18,10 @@ document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     });
 });
 
+document.querySelectorAll('[data-print]').forEach((button) => {
+    button.addEventListener('click', () => window.print());
+});
+
 document.querySelectorAll('[data-login-form]').forEach((form) => {
     form.addEventListener('submit', () => {
         const button = form.querySelector('[data-login-submit]');
