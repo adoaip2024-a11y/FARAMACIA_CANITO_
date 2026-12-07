@@ -56,6 +56,7 @@ El arranque web actual está adaptado a Windows/XAMPP y requiere un perfil de co
 ## Pruebas y cambios
 
 - Usa PHPUnit con el entorno `testing` y SQLite en memoria para pruebas ordinarias. Comprueba `phpunit.xml` y la configuración efectiva antes de ejecutarlas. Los casos de persistencia en MariaDB requieren una base desechable autorizada.
+- Para recorridos completos sin MariaDB, `tests/EsquemaCanitoSqlite.php` crea en SQLite en memoria las 28 tablas de `docs/BASE_DE_DATOS.md` con sus claves, UNIQUE, claves foráneas y CHECK, con enteros nativos como en producción. Lo usan el login, el panel, el administrador inicial y `FlujoCompraVentaSqliteTest` (compra, recepción y venta). No reemplaza las pruebas en MariaDB ni toca las migraciones.
 - `composer setup` puede generar una clave, migrar y sembrar. `composer test` limpia la caché de configuración. Ejecuta la prueba específica con PHPUnit en el entorno aislado. Conserva las **41 migraciones** y prepara las activaciones de rutas como operaciones autorizadas aparte.
 - Antes de cada commit revisa el diff. Mantén fuera de Git `.env`, credenciales, respaldos, bases reales, sesiones, logs, DPAPI, dependencias y temporales.
 - Recupera código mediante `git revert` en una rama revisada. La base de datos y la caché activa requieren los respaldos y procedimientos de [Recuperación](docs/RECUPERACION.md).
