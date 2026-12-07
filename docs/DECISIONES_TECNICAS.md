@@ -36,6 +36,7 @@ Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una auto
 - Las cantidades base y existencias físicas deben cuadrar mediante sus factores. `cantidad_inicial` representa la entrada original del lote, no su saldo corriente; el inventario inicial puede combinar cajas, tiras y unidades sueltas.
 - Lote de compra: `id_detalle_compra` identifica el origen. Lote de inventario inicial: esa FK puede ser NULL y su origen se documenta mediante nota INVENTARIO_INICIAL. No crear compras ficticias ni permitir doble origen o doble contabilización.
 - `requiere_vencimiento` determina cuándo es obligatoria `fecha_vencimiento`. No vender lotes vencidos ni omitir fecha cuando el producto la requiere.
+- Alertas del Panel (diciembre de 2026): son de solo lectura y no cambian existencias. Stock bajo compara `producto.stock_minimo` con la suma de `lote.cantidad_disponible` de los lotes utilizables (ACTIVO, no vencidos y con fecha si el producto la exige), solo en productos ACTIVO con mínimo mayor que cero. Vencimientos lista los lotes con existencias, de cualquier estado, vencidos o que vencen dentro de 90 días, en tramos de 0 a 30, 31 a 60 y 61 a 90 días; un lote que vence hoy todavía cuenta como vigente. Ventas y cobros de hoy suman solo ventas CONFIRMADA con `venta.fecha` igual a la fecha de La Paz.
 
 ## Compras
 
