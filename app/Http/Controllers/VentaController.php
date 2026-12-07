@@ -10,6 +10,7 @@ use App\Services\ClienteVentaService;
 use App\Services\VentaConfirmacionService;
 use App\Services\VentaConsultaService;
 use App\Services\VentaPagoService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -76,6 +77,11 @@ class VentaController extends Controller
     public function show(string $venta): View
     {
         return view('ventas.show', $this->consulta->detalle($venta));
+    }
+
+    public function comprobante(string $venta): View
+    {
+        return view('ventas.comprobante', ['venta' => $this->consulta->comprobante($venta), 'emitido' => CarbonImmutable::now('America/La_Paz')]);
     }
 
     public function store(ConfirmarVentaRequest $request): RedirectResponse

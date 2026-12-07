@@ -8,6 +8,7 @@ use App\Models\Venta;
 use App\Support\BusquedaLiteral;
 use Brick\Math\BigInteger;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
@@ -45,6 +46,21 @@ class VentaConsultaService
         $movimientos = $venta->getConnection()->table('movimiento_presentacion')->where('id_venta', $id)->orderBy('id_movimiento_presentacion')->get();
 
         return compact('venta', 'movimientos');
+    }
+
+    /** Venta con lo que muestra su comprobante: cliente, empleado que la registró, productos con sus lotes y pagos, en orden de registro. */
+    public function comprobante(int|string $id): Venta
+    {
+        return Venta::query()->with([
+            'cliente',
+            'usuario.empleado',
+            'detalles' => static fn (HasMany $q): HasMany => $q->orderBy('id_detalle_venta'),
+            'detalles.unidadComercial.producto',
+            'detalles.asignacionesLote' => static fn (HasMany $q): HasMany => $q->orderBy('id_detalle_venta_lote'),
+            'detalles.asignacionesLote.lote',
+            'pagos' => static fn (HasMany $q): HasMany => $q->orderBy('id_detalle_pago'),
+            'pagos.tipoPago',
+        ])->findOrFail($id);
     }
 
     public function validarPresentacion(Producto $producto, UnidadComercial $unidad): void

@@ -56,7 +56,7 @@ class VentasHttpTest extends TestCase
 
     public static function endpoints(): iterable
     {
-        foreach ([['GET', '/ventas'], ['GET', '/ventas/nueva'], ['GET', '/ventas/presentaciones'], ['GET', '/ventas/clientes'], ['GET', '/ventas/10'], ['POST', '/ventas']] as $route) {
+        foreach ([['GET', '/ventas'], ['GET', '/ventas/nueva'], ['GET', '/ventas/presentaciones'], ['GET', '/ventas/clientes'], ['GET', '/ventas/10'], ['GET', '/ventas/10/comprobante'], ['POST', '/ventas']] as $route) {
             yield $route;
         }
     }

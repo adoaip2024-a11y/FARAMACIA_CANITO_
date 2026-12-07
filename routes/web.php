@@ -42,6 +42,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/clientes', [VentaController::class, 'clientes'])->name('clientes');
         Route::post('/', [VentaController::class, 'store'])->name('store');
         Route::get('/{venta}', [VentaController::class, 'show'])->whereNumber('venta')->name('show');
+        Route::get('/{venta}/comprobante', [VentaController::class, 'comprobante'])->whereNumber('venta')->name('comprobante');
     });
 
     Route::prefix('ventas/clientes/administrar')->name('ventas.clientes.admin.')->middleware(['active.account', 'administrator'])

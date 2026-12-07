@@ -5,6 +5,7 @@ Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una auto
 ## Estructura y autenticación
 
 - 28 clases conceptuales del negocio, 37 tablas físicas con las nueve auxiliares de Laravel. Esquema validado: 37 PK, 42 FK, 25 UNIQUE del negocio más dos de Laravel, y 118 CHECK. Historial validado: 41 migraciones.
+- Diseño de la base cerrado (reiterado por el propietario en diciembre de 2026): está prohibido cambiar o modificar el diseño de la base, agregar tablas (clases) o columnas (atributos). Toda funcionalidad nueva usa las tablas y columnas existentes; si no alcanza, detenerse y consultar.
 - `User` usa `usuario`, PK `id_usuario`, acceso por `login`, contraseña `password` con hash Laravel y sin timestamps. No crear un segundo modelo `Usuario`.
 - Usuario, empleado y rol deben estar ACTIVO; el administrador se reconoce mediante el rol aprobado, no por un ID arbitrario.
 - Normalización central de login: `User::normalizeLogin()`, minúsculas UTF-8 y recorte de espacios exteriores. No cambiarla solo en uno de los puntos de creación, modificación o autenticación.
@@ -62,6 +63,7 @@ Reglas vigentes al 2026-12-06. Las operaciones sobre una base requieren una auto
 - Efectivo, QR o mixto. No pagos parciales, crédito, devoluciones ni notas de crédito en el alcance implementado. QR registra monto/referencia; no afirmar que exista conciliación bancaria automática.
 - Actualización (diciembre de 2026, autorizada por el propietario): los métodos de pago se administran en Ventas → Métodos de pago y se pueden agregar otros además de Efectivo y QR, por ejemplo Tarjeta. Una venta se cobra con un método activo o se divide entre dos métodos activos distintos, siempre por el total exacto; siguen fuera del alcance los pagos parciales y el crédito. Cada método se reconoce por su nombre normalizado (mayúsculas y espacios simples), por eso no se renombra; se activa, se desactiva o, si no tiene pagos, se elimina. Los métodos distintos de Efectivo admiten una referencia opcional, sin conciliación automática. Sin cambios en la base de datos.
 - Comprobante completo, incluida serie/prefijo cuando corresponda: UNIQUE de `venta.nro_comprobante`; conservarlo ante reintentos.
+- Comprobante de venta (diciembre de 2026, a pedido del propietario): hoja A4 en `/ventas/{venta}/comprobante`, para ver en pantalla y guardar como PDF desde el navegador. No se imprime en ticket. Solo lee datos ya guardados: número, fecha y hora, cliente, empleado, productos con lote y vencimiento, total y pagos. Indica que es un comprobante interno y que no reemplaza a la factura. Si la venta no está CONFIRMADA, avisa que el comprobante no es válido.
 - Se pueden seleccionar clientes registrados y resolver un único «Cliente no registrado». Esto no constituye un CRUD administrativo de clientes: sigue pendiente.
 
 ## Categorías y catálogos farmacéuticos
