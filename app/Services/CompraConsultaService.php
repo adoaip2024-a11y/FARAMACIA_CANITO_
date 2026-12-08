@@ -59,11 +59,7 @@ class CompraConsultaService
     {
         $query = UnidadComercial::query()->with('producto.unidadesComerciales')->where('estado', 'ACTIVO')->where('habilitada_compra', 1)
             ->whereHas('producto', static fn (Builder $p): Builder => $p->where('estado', 'ACTIVO'));
-        if (trim($buscar) !== '') {
-            $patron = BusquedaLiteral::patron(trim($buscar));
-            $query->where(static fn (Builder $b): Builder => $b->where('cod_barra', trim($buscar))->orWhereHas('producto',
-                static fn (Builder $p): Builder => $p->whereRaw("nombre LIKE ? ESCAPE '!'", [$patron])->orWhereRaw("concentracion LIKE ? ESCAPE '!'", [$patron])));
-        }
+        $query->coincideConBusqueda($buscar);
         $resultado = [];
         foreach ($query->orderBy('id_producto')->orderBy('id_unidad_comercial')->limit(100)->get() as $unidad) {
             try {
@@ -83,7 +79,7 @@ class CompraConsultaService
     /** @param list<int|string> $ids */
     public function seleccionadas(array $ids): array
     {
-        return UnidadComercial::query()->with('producto')->whereIn('id_unidad_comercial', $ids)->get()
+        return UnidadComercial::query()->with('producto.unidadBase')->whereIn('id_unidad_comercial', $ids)->get()
             ->mapWithKeys(fn (UnidadComercial $u): array => [(string) $u->getKey() => $this->opcion($u)])->all();
     }
 
@@ -103,6 +99,8 @@ class CompraConsultaService
     private function opcion(UnidadComercial $unidad): array
     {
         return ['id' => (string) $unidad->getKey(), 'nombre' => $unidad->producto->nombre.' · '.$unidad->producto->concentracion,
-            'presentacion' => $unidad->nombre, 'factor' => (string) $unidad->factor_conversion_base, 'cod_barra' => $unidad->cod_barra];
+            'presentacion' => $unidad->nombre, 'factor' => (string) $unidad->factor_conversion_base, 'cod_barra' => $unidad->cod_barra,
+            'unidad_base' => $unidad->producto->relationLoaded('unidadesComerciales')
+                ? $unidad->producto->unidadesComerciales->firstWhere('es_unidad_base', true)?->nombre : $unidad->producto->unidadBase?->nombre];
     }
 }

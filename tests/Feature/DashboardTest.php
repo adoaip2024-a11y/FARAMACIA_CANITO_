@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Rol;
 use App\Models\User;
+use App\Services\PanelResumenService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -51,13 +52,25 @@ class DashboardTest extends TestCase
         $response->assertRedirectToRoute('dashboard');
     }
 
-    public function test_non_administrators_receive_403(): void
+    public function test_vendedor_entra_a_su_inicio_sin_consultar_el_resumen_administrativo(): void
     {
+        $this->mock(PanelResumenService::class)->shouldNotReceive('resumen');
         $user = User::factory()->for(Rol::factory(), 'rol')->create();
 
         $response = $this->actingAs($user)->get(route('dashboard'));
 
-        $response->assertForbidden();
+        $response->assertOk()->assertViewIs('cuenta.inicio')->assertSee('Mis ventas y comprobantes')
+            ->assertSee($user->empleado->fullName())->assertDontSee('Panel de administración')->assertViewMissing('resumen');
+        $this->get(route('compras.index'))->assertForbidden();
+        $this->get(route('personal.index'))->assertForbidden();
+    }
+
+    public function test_otro_cargo_activo_solo_ve_su_cuenta(): void
+    {
+        $user = User::factory()->for(Rol::factory()->state(['nombre' => 'Auxiliar']), 'rol')->create();
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertViewIs('cuenta.inicio')
+            ->assertSee('Cambiar mi contraseña')->assertDontSee('Nueva venta')->assertViewMissing('resumen');
+        $this->get(route('ventas.create'))->assertForbidden();
     }
 
     #[TestWith(['usuario', 'id_usuario'])]

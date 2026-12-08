@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\BuscarPersonalRequest;
 use App\Http\Requests\CambiarCuentaEmpleadoRequest;
+use App\Http\Requests\CrearCargoRequest;
 use App\Http\Requests\CrearCuentaEmpleadoRequest;
 use App\Http\Requests\GuardarEmpleadoRequest;
 use App\Http\Requests\RestablecerContrasenaRequest;
@@ -24,7 +25,7 @@ class PersonalController extends Controller
         $empleados = $this->personal->listar($request->string('buscar')->toString(), $request->validated('estado'),
             $request->integer('por_pagina', 25), $request->integer('pagina', 1));
 
-        return view('personal.index', ['empleados' => $empleados, 'filtros' => $request->validated(), 'personal' => $this->personal]);
+        return view('personal.index', ['empleados' => $empleados, 'filtros' => $request->validated(), 'personal' => $this->personal, 'roles' => $this->personal->rolesActivos()]);
     }
 
     public function create(): View
@@ -55,6 +56,23 @@ class PersonalController extends Controller
     public function update(GuardarEmpleadoRequest $request, string $empleado): RedirectResponse
     {
         return $this->guardar($request, $empleado);
+    }
+
+    public function registrarCargo(CrearCargoRequest $request): RedirectResponse
+    {
+        try {
+            $cargo = $this->personal->crearCargo($request->validated('nombre_cargo'), $request->user());
+        } catch (PDOException $error) {
+            Log::error('No se pudo registrar el cargo.', ['tipo' => $error::class, 'codigo' => (string) $error->getCode()]);
+
+            return back()->withInput($request->only('nombre_cargo', 'empleado'))->withErrors(['nombre_cargo' => 'No se pudo guardar el cargo. Revisa la lista antes de volver a intentarlo.']);
+        }
+
+        $empleado = $request->validated('empleado');
+        $respuesta = $empleado === null ? to_route('personal.index') : to_route('personal.show', $empleado);
+
+        return $respuesta->with('cargo_registrado', (string) $cargo->getKey())
+            ->with('status', 'Cargo registrado: '.$cargo->nombre.'. Ya puedes asignarlo a una cuenta.');
     }
 
     public function crearCuenta(CrearCuentaEmpleadoRequest $request, string $empleado): RedirectResponse

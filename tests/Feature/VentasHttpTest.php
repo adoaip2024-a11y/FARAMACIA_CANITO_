@@ -62,15 +62,15 @@ class VentasHttpTest extends TestCase
     }
 
     #[DataProvider('endpoints')]
-    public function test_sales_routes_require_authentication_and_administration(string $method, string $path): void
+    public function test_sales_routes_require_an_active_sales_role(string $method, string $path): void
     {
         $this->json($method, $path)->assertUnauthorized();
-        $this->actingAs($this->account('Vendedor'))->json($method, $path)->assertForbidden();
+        $this->actingAs($this->account('Auxiliar'))->json($method, $path)->assertForbidden();
     }
 
     public function test_sales_history_passes_filters_and_renders_client_and_total(): void
     {
-        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->once()->with(Mockery::on(static fn (array $f): bool => $f['estado'] === 'CONFIRMADA' && $f['hasta'] === '2026-11-28'), 1)
+        $this->mock(VentaConsultaService::class)->shouldReceive('listar')->once()->with(Mockery::type(User::class), Mockery::on(static fn (array $f): bool => $f['estado'] === 'CONFIRMADA' && $f['hasta'] === '2026-11-28'), 1)
             ->andReturn(new LengthAwarePaginator(new Collection([$this->sale()]), 1, 25));
         $this->actingAs($this->account())->get('/ventas?estado=CONFIRMADA&hasta=2026-11-28')->assertOk()->assertSee('Historial de ventas')->assertSee('CAN-PRUEBA')->assertSee('Cliente no registrado')->assertSee('7.75')->assertDontSee('7.7500');
     }
@@ -243,7 +243,7 @@ class VentasHttpTest extends TestCase
 
     public function test_sale_detail_shows_payments_and_inventory_trace(): void
     {
-        $this->mock(VentaConsultaService::class)->shouldReceive('detalle')->with('10')->andReturn(['venta' => $this->sale(), 'movimientos' => collect([(object) ['id_movimiento_presentacion' => 91, 'tipo' => 'VENTA', 'fecha' => '2026-11-28 12:00:00']])]);
+        $this->mock(VentaConsultaService::class)->shouldReceive('detalle')->with(Mockery::type(User::class), '10')->andReturn(['venta' => $this->sale(), 'movimientos' => collect([(object) ['id_movimiento_presentacion' => 91, 'tipo' => 'VENTA', 'fecha' => '2026-11-28 12:00:00']])]);
         $this->actingAs($this->account())->get('/ventas/10')->assertOk()->assertSee('Pagos registrados')->assertSeeInOrder(['Total Bs', '7.75', 'Precio unitario Bs', '7.75', '7.75', 'Monto Bs', '7.75'])->assertDontSee('7.7500')->assertSee('Asignación por lote')->assertSee('Movimientos de inventario');
     }
 

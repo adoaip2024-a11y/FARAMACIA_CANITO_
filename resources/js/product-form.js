@@ -1,5 +1,63 @@
+import { formatMoney, moneyUnits, quantity } from './compras.js';
+
+export function initializePackPrices(form) {
+    const section = form.querySelector('[data-pack-prices]');
+    if (!section) { return; }
+    const price = form.elements.namedItem('precio_venta');
+    const outputs = section.querySelectorAll('[data-price-factor]');
+    const update = () => {
+        for (const output of outputs) {
+            try {
+                const base = moneyUnits(price.value.trim());
+                output.textContent = base > 0n ? 'Bs ' + formatMoney(base * quantity(output.dataset.priceFactor)) : 'Introduce un precio mayor que cero';
+            } catch {
+                output.textContent = price.value.trim() ? 'Revisa el importe' : 'Escribe el precio por unidad';
+            }
+        }
+    };
+    price.addEventListener('input', update);
+    update();
+}
+
 export function productFormSnapshot(form) {
     return JSON.stringify([...new FormData(form).entries()].filter(([key]) => !['_token', '_method'].includes(key)));
+}
+
+export function initializeProductPackaging(form) {
+    const section = form.querySelector('[data-product-packaging]');
+    if (!section) { return; }
+
+    const kind = section.querySelector('[data-packaging-kind]');
+    const preview = section.querySelector('[data-packaging-preview]');
+    const groups = [...section.querySelectorAll('[data-packaging-fields]')];
+    const value = (field) => form.elements.namedItem('empaque[' + field + ']').value.trim();
+    const integer = (text) => /^[1-9][0-9]{0,19}$/.test(text) ? BigInt(text) : null;
+
+    const update = () => {
+        groups.forEach((group) => {
+            const enabled = group.dataset.packagingFields === kind.value;
+            const input = group.querySelector('input');
+            group.hidden = !enabled;
+            input.disabled = !enabled;
+            input.required = enabled;
+        });
+        let text = '';
+        if (kind.value === 'caja') {
+            const total = integer(value('unidades_por_caja'));
+            if (total !== null) { text = 'Cada caja contiene ' + total + ' unidades base.'; }
+        } else if (kind.value === 'caja_blister') {
+            const strips = integer(value('blisteres_por_caja'));
+            const units = integer(value('unidades_por_blister'));
+            if (strips !== null && units !== null) {
+                text = strips + ' blísteres × ' + units + ' = ' + (strips * units) + ' unidades base por caja.';
+            }
+        }
+        preview.textContent = text;
+        preview.hidden = !text;
+    };
+    kind.addEventListener('change', update);
+    section.addEventListener('input', update);
+    update();
 }
 
 export function protectProductForm(form) {

@@ -15,6 +15,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -56,6 +57,28 @@ class PersonalAdministracionService
     public function rolesActivos(): Collection
     {
         return Rol::query()->where('estado', Rol::ACTIVE_STATUS)->orderBy('nombre')->orderBy('id_rol')->get();
+    }
+
+    public function crearCargo(string $nombre, User $actor): Rol
+    {
+        $this->autorizar($actor);
+        $nombre = Str::squish($nombre);
+        if ($nombre === '' || mb_strlen($nombre) > 255) {
+            throw ValidationException::withMessages(['nombre_cargo' => 'Escribe un nombre de cargo de hasta 255 caracteres.']);
+        }
+
+        return (new Rol)->getConnection()->transaction(function () use ($actor, $nombre): Rol {
+            $this->bloquearCuentas($actor);
+            // El rol Administrador ya existe y serializa las altas, incluso cuando las hacen dos cuentas distintas.
+            Rol::query()->where('nombre', Rol::ADMINISTRATOR)->orderBy('id_rol')->lockForUpdate()->firstOrFail();
+            $existente = Rol::query()->whereRaw('LOWER(TRIM(nombre)) = LOWER(?)', [$nombre])->lockForUpdate()->first();
+            if ($existente !== null) {
+                throw ValidationException::withMessages(['nombre_cargo' => $existente->estado === Rol::ACTIVE_STATUS
+                    ? 'Este cargo ya existe. Elígelo en la lista.' : 'Ya existe un cargo inactivo con este nombre.']);
+            }
+
+            return Rol::query()->create(['nombre' => $nombre, 'estado' => Rol::ACTIVE_STATUS]);
+        });
     }
 
     /**

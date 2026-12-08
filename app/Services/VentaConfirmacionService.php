@@ -24,7 +24,7 @@ class VentaConfirmacionService
 
     public function confirmar(array $datos, User $actor): Venta
     {
-        if (! $actor->isActive() || ! $actor->isAdministrator()) {
+        if (! $actor->puedeOperarVentas()) {
             throw new AuthorizationException;
         }
         $carrito = $this->normalizarDetalles($datos['detalles'] ?? []);
@@ -37,6 +37,10 @@ class VentaConfirmacionService
         $db = (new Venta)->getConnection();
 
         return $db->transaction(function () use ($actor, $carrito, $pagos, $clienteId, $numero, $db): Venta {
+            $actor = User::query()->lockForUpdate()->find($actor->getKey());
+            if ($actor === null || ! $actor->puedeOperarVentas()) {
+                throw new AuthorizationException;
+            }
             $catalogo = $this->bloquearCatalogo();
             $previa = Venta::query()->where('nro_comprobante', $numero)->lockForUpdate()->first();
             if ($previa !== null) {

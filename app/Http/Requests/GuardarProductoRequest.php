@@ -54,9 +54,15 @@ class GuardarProductoRequest extends FormRequest
                 'base.sigla' => ['bail', 'required', 'string', 'max:255'],
                 'base.descripcion' => $descripcion,
                 'base.cod_barra' => ['bail', 'nullable', 'string', 'max:255', Rule::unique(UnidadComercial::class, 'cod_barra')],
+                'empaque' => ['sometimes', 'array:tipo,unidades_por_caja,blisteres_por_caja,unidades_por_blister'],
+                'empaque.tipo' => ['nullable', Rule::in(['caja', 'caja_blister'])],
+                'empaque.unidades_por_caja' => ['bail', 'required_if:empaque.tipo,caja', 'prohibited_unless:empaque.tipo,caja', 'nullable', 'regex:/\A[1-9][0-9]{0,19}\z/'],
+                'empaque.blisteres_por_caja' => ['bail', 'required_if:empaque.tipo,caja_blister', 'prohibited_unless:empaque.tipo,caja_blister', 'nullable', 'regex:/\A[1-9][0-9]{0,19}\z/'],
+                'empaque.unidades_por_blister' => ['bail', 'required_if:empaque.tipo,caja_blister', 'prohibited_unless:empaque.tipo,caja_blister', 'nullable', 'regex:/\A[1-9][0-9]{0,19}\z/'],
             ];
         } else {
             $rules['base'] = ['prohibited'];
+            $rules['empaque'] = ['prohibited'];
         }
 
         return $rules;
@@ -77,6 +83,11 @@ class GuardarProductoRequest extends FormRequest
             'base.array' => 'La unidad base solo admite nombre, sigla, descripción y código de barras.',
             'base.prohibited' => 'La edición del producto no permite modificar su unidad base.',
             'base.cod_barra.unique' => 'Este código de barras ya pertenece a una presentación comercial.',
+            'empaque.*.required_if' => 'Completa el campo :attribute para el empaque seleccionado.',
+            'empaque.*.prohibited_unless' => 'El campo :attribute no se usa con el empaque seleccionado.',
+            'empaque.*.regex' => 'Introduce un número entero positivo en :attribute.',
+            'empaque.tipo.in' => 'Selecciona un tipo de empaque válido.',
+            'empaque.prohibited' => 'Las presentaciones existentes se editan desde la ficha del producto.',
         ];
     }
 
@@ -90,6 +101,9 @@ class GuardarProductoRequest extends FormRequest
             'id_forma_farmaceutica' => 'forma farmacéutica', 'id_medida' => 'unidad de medida',
             'base' => 'unidad base', 'base.nombre' => 'nombre de la unidad base',
             'base.sigla' => 'sigla de la unidad base', 'base.cod_barra' => 'código de barras',
+            'empaque.unidades_por_caja' => 'unidades por caja',
+            'empaque.blisteres_por_caja' => 'blísteres por caja',
+            'empaque.unidades_por_blister' => 'unidades por blíster',
         ];
     }
 

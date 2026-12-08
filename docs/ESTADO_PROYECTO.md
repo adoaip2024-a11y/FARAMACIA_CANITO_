@@ -7,7 +7,7 @@ Corte documental del **6 de diciembre de 2026**. La versión funcional activa de
 | Área | Implementación | Evidencia y alcance |
 |---|---|---|
 | Acceso | Login y panel administrativo. El acceso exige usuario, empleado y rol activos. El panel resume ventas y cobros del día, compras por recibir, productos bajo su stock mínimo y lotes con existencias vencidos o que vencen en 90 días | HTTP 200 del login en el navegador habitual. El control de visitante redirigió al login. El resumen del panel se comprobó con datos sintéticos en SQLite; falta revisarlo con los datos reales |
-| Personal | Empleados y cuentas en `/personal`: listado con búsqueda, alta y edición de empleados, cuenta con rol existente, cambio de rol, activación, desactivación y restablecimiento de contraseña. Cambio de la contraseña propia desde «Tu cuenta» | Verificado con datos sintéticos en SQLite. Los permisos del rol Vendedor siguen pendientes: hoy solo el rol Administrador usa las pantallas |
+| Personal | Empleados y cuentas en `/personal`: listado con búsqueda, alta y edición de empleados, cuenta con rol existente, cambio de rol, activación, desactivación y restablecimiento de contraseña. Cambio de la contraseña propia desde «Tu cuenta» | Verificado con datos sintéticos en SQLite. El alcance actual del rol Vendedor se describe en «Acceso del vendedor» |
 | Categorías | Listado, búsqueda, paginación, alta, edición, estados y eliminación protegida en `/catalogo/categorias/administrar` | Rutas activas. Listado, búsqueda y alta respondieron HTTP 200 con una sesión administrativa existente. El propietario confirmó el funcionamiento de la etapa A |
 | Formas farmacéuticas y unidades de medida | Listado, búsqueda, paginación, alta y edición. El menú enlaza a `/catalogo/formas-farmaceuticas/administrar` y `/catalogo/unidades-medida/administrar` | Rutas activas, vistas comprobadas con SELECT en XAMPP y persistencia aprobada en MariaDB desechable. Falta completar el recorrido autenticado en el navegador habitual |
 | Productos | Alta, edición, consulta, categoría, forma, medida y unidad base explícita. Protege identidad histórica | Registros sintéticos verificados en copias y formularios renderizados en la instalación activa. Falta comprobar un recorrido autenticado de alta y edición con el propietario |
@@ -33,6 +33,16 @@ Los seis accesos principales están en `resources/views/components/admin-header.
 - **Bloqueo de lotes (diciembre de 2026).** Entorno: clon de desarrollo, PHPUnit con SQLite en memoria. Alcance: bloquear y desbloquear, lote vencido, lote que vence hoy, lote sin fecha obligatoria, estados no admitidos, lote de otro producto, permisos y exclusión de la venta. Resultado: pasan; quitar la regla de vencimiento hace fallar dos pruebas. Asunto abierto: probarlo con un lote real en XAMPP.
 - **Personal y contraseñas (diciembre de 2026).** Entorno: clon de desarrollo, PHPUnit con SQLite en memoria. Alcance: listado y filtros, alta y edición de empleados, CI repetido, sueldo y fecha inválidos, creación de cuentas e inicio de sesión con ellas, login repetido o inválido, roles inactivos, cambio de rol y de estado, restablecimiento con cierre de sesiones, protección de la cuenta propia, administrador desactivado mientras actúa, cambio de la contraseña propia con límite de intentos, permisos y CSRF. Resultado: pasan. Asunto abierto: probarlo en XAMPP con las cuentas reales.
 - Las evidencias completas se conservan de forma privada con sus huellas fuera del repositorio. Cada prueba nueva debe indicar entorno, alcance, resultado y asuntos abiertos.
+
+## Registro de cargos en desarrollo
+
+El 7 de diciembre de 2026 se probó, en la rama `feature/roles-personal` con SQLite en memoria, el registro de un empleado y un cargo, la creación de su cuenta con ese cargo y su reasignación posterior. Se comprobaron también nombres repetidos, roles inactivos, CSRF y la denegación de acceso a Personal para un cargo nuevo. Las 34 pruebas seleccionadas pasaron con 324 aserciones. La asignación usa `usuario.id_rol`. La definición de permisos operativos por cargo queda pendiente. La verificación en el navegador de XAMPP corresponde a la etapa de activación.
+
+## Acceso del vendedor
+
+El 8 de diciembre de 2026 se incorporó un inicio por cargo. Vendedor entra a Nueva venta y Mis ventas y comprobantes. Los permisos de ventas se comprueban en el servidor y las consultas usan el usuario de la sesión. El administrador conserva el panel general. Las cuentas con otros cargos activos pueden abrir su cuenta y cambiar la contraseña.
+
+En la copia de desarrollo, 237 pruebas pasaron en SQLite en memoria el 8 de diciembre. Se comprobó el ingreso del vendedor, una venta de Bs 19,80 con dos formas de pago, la consulta del comprobante propio y la denegación a otro vendedor. La comprobación con la cuenta real en el navegador de XAMPP corresponde al propietario.
 
 ## Trabajo pendiente
 

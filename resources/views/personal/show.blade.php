@@ -1,6 +1,6 @@
 @php
     $usuario = $empleado->usuario;
-    $soloAdministrador = 'Hoy solo el rol '.\App\Models\Rol::ADMINISTRATOR.' entra a las pantallas de la farmacia. Una cuenta con otro rol solo puede cambiar su contraseña hasta que se definan los permisos de ese rol.';
+    $ayudaCargo = 'Administrador gestiona la farmacia. Vendedor puede vender, cobrar y consultar sus comprobantes. Los demás cargos tienen acceso a su cuenta.';
 @endphp
 <x-layouts.app :title="'Personal · '.$empleado->fullName()">
     <div class="dashboard-page catalog-page">
@@ -34,6 +34,10 @@
                     <span @class(['panel-status', 'is-good' => $acceso['habilitada'], 'is-notice' => ! $acceso['habilitada']])>{{ $acceso['texto'] }}</span>
                 </div>
 
+                @if(! $esPropio && $empleado->estado === 'ACTIVO')
+                    @include('personal.registrar-cargo')
+                @endif
+
                 @if($usuario === null)
                     @if($empleado->estado !== 'ACTIVO')
                         <p class="catalog-notice"><strong>Sin cuenta.</strong> Activa al empleado antes de crearle una cuenta.</p>
@@ -45,7 +49,7 @@
                             @csrf
                             <div class="catalog-form-grid">
                                 <div class="catalog-field"><label for="login">Nombre de usuario *</label><input id="login" name="login" type="text" maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ is_string(old('login')) ? old('login') : '' }}" required aria-describedby="login-help @error('login') login-error @enderror" @error('login') aria-invalid="true" @enderror><p id="login-help" class="catalog-form-help">Un nombre como carla.quispe o un correo como carla@gmail.com. Sin espacios ni tildes; se guarda en minúsculas.</p>@error('login')<p id="login-error" class="field-error">{{ $message }}</p>@enderror</div>
-                                <div class="catalog-field"><label for="id_rol">Rol *</label><select id="id_rol" name="id_rol" required aria-describedby="id_rol-help @error('id_rol') id_rol-error @enderror" @error('id_rol') aria-invalid="true" @enderror><option value="">Elige un rol</option>@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol') === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select><p id="id_rol-help" class="catalog-form-help">{{ $soloAdministrador }}</p>@error('id_rol')<p id="id_rol-error" class="field-error">{{ $message }}</p>@enderror</div>
+                                <div class="catalog-field"><label for="id_rol">Cargo del empleado *</label><select id="id_rol" name="id_rol" required aria-describedby="id_rol-help @error('id_rol') id_rol-error @enderror" @error('id_rol') aria-invalid="true" @enderror><option value="">Elige un cargo</option>@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', session('cargo_registrado')) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select><p id="id_rol-help" class="catalog-form-help">{{ $ayudaCargo }}</p>@error('id_rol')<p id="id_rol-error" class="field-error">{{ $message }}</p>@enderror</div>
                                 @include('personal.campos-contrasena', ['etiqueta' => 'Contraseña inicial'])
                             </div>
                             <div class="catalog-form-footer"><p class="catalog-form-help">La cuenta queda activa al crearla.</p><button class="catalog-button" type="submit">Crear cuenta</button></div>
@@ -54,7 +58,7 @@
                 @else
                     <dl class="catalog-info-grid">
                         <div><dt>Usuario</dt><dd>{{ $usuario->login }}</dd></div>
-                        <div><dt>Rol</dt><dd>{{ $usuario->rol?->nombre ?? 'Sin rol' }}@if($usuario->rol && $usuario->rol->estado !== 'ACTIVO') (rol inactivo)@endif</dd></div>
+                        <div><dt>Cargo</dt><dd>{{ $usuario->rol?->nombre ?? 'Sin rol' }}@if($usuario->rol && $usuario->rol->estado !== 'ACTIVO') (rol inactivo)@endif</dd></div>
                         <div><dt>Estado de la cuenta</dt><dd>{{ $usuario->estado }}</dd></div>
                         <div><dt>Creada el</dt><dd>{{ $usuario->fecha_creacion?->timezone('America/La_Paz')->format('d/m/Y') ?? 'No registrada' }}</dd></div>
                     </dl>
@@ -62,15 +66,15 @@
                     @if($esPropio)
                         <p class="catalog-notice"><strong>Es tu propia cuenta.</strong> Tu rol y el estado de tu cuenta los cambia otro administrador. @if(\Illuminate\Support\Facades\Route::has('cuenta.contrasena.edit'))<a class="catalog-detail-link" href="{{ route('cuenta.contrasena.edit') }}">Cambiar mi contraseña</a>@endif</p>
                     @else
-                        <details @if($errors->has('id_rol')) open @endif>
-                            <summary class="catalog-secondary">Cambiar rol</summary>
+                        <details @if($errors->has('id_rol') || session()->has('cargo_registrado')) open @endif>
+                            <summary class="catalog-secondary">Cambiar cargo</summary>
                             <form method="POST" action="{{ route('personal.cuenta.update', $empleado) }}" class="catalog-form">
                                 @csrf
                                 @method('PATCH')
                                 <div class="catalog-form-grid">
-                                    <div class="catalog-field"><label for="nuevo_rol">Nuevo rol</label><select id="nuevo_rol" name="id_rol" required aria-describedby="nuevo_rol-help">@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', $usuario->id_rol) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select></div>
+                                    <div class="catalog-field"><label for="nuevo_rol">Nuevo cargo</label><select id="nuevo_rol" name="id_rol" required aria-describedby="nuevo_rol-help">@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', session('cargo_registrado', $usuario->id_rol)) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select></div>
                                 </div>
-                                <div class="catalog-form-footer"><p id="nuevo_rol-help">{{ $soloAdministrador }}</p><button class="catalog-button-secondary" type="submit">Guardar rol</button></div>
+                                <div class="catalog-form-footer"><p id="nuevo_rol-help">{{ $ayudaCargo }}</p><button class="catalog-button-secondary" type="submit">Guardar cargo</button></div>
                             </form>
                         </details>
 

@@ -34,14 +34,20 @@
             </div>
             <section class="catalog-results" aria-labelledby="presentations-heading">
                 <div class="catalog-results-heading"><h2 id="presentations-heading">Presentaciones comerciales</h2><span>{{ $producto->unidadesComerciales->count() }} presentaciones</span><a class="catalog-button-secondary" href="{{ route('catalogo.unidades.create', $producto) }}">Nueva presentación</a></div>
+                @if($producto->unidadBase)
+                    <div class="catalog-results-heading"><p><strong>Existencia total en unidades de {{ $producto->unidadBase->nombre }}: {{ $totalFisico }}</strong></p>
+                        <a class="catalog-field-link" href="{{ route('catalogo.unidades.edit', ['producto' => $producto, 'unidad' => $producto->unidadBase]).'#precio_venta' }}">Calcular precios de venta por unidad</a>
+                    </div>
+                @endif
+                <div class="catalog-results-heading"><p class="catalog-form-help">El total incluye las unidades dentro de los empaques. Si solo quedan cajas cerradas, puedes tener cero unidades sueltas y venderlas al abrir una caja aprobada. La existencia física cuenta cajas cerradas, blísteres completos y unidades sueltas tal como están registrados. Puede incluir lotes bloqueados o vencidos. Consulta Inventario para ver el detalle por lote.</p></div>
                 <div class="catalog-table-scroll" role="region" aria-label="Presentaciones del producto" tabindex="0">
-                    <table class="catalog-table catalog-presentations"><thead><tr><th scope="col">Presentación</th><th scope="col">Factor base</th><th scope="col">Estado</th><th scope="col">Compra</th><th scope="col">Venta</th><th scope="col">Precio de venta</th><th scope="col">Código de barras</th><th scope="col">Fracciona en</th><th scope="col">Administración</th></tr></thead><tbody>
+                    <table class="catalog-table catalog-presentations"><thead><tr><th scope="col">Presentación</th><th scope="col">Factor base</th><th scope="col">Existencia física</th><th scope="col">Estado</th><th scope="col">Compra</th><th scope="col">Venta</th><th scope="col">Precio de venta</th><th scope="col">Código de barras</th><th scope="col">Fracciona en</th><th scope="col">Administración</th></tr></thead><tbody>
                         @forelse($producto->unidadesComerciales as $unidad)
                             <tr><td><strong>{{ $unidad->nombre }}</strong><span class="catalog-secondary">{{ $unidad->sigla }}</span>@if($unidad->es_unidad_base)<span class="catalog-pill is-base">Unidad base</span>@endif</td>
-                                <td>{{ $unidad->factor_conversion_base }}</td><td>{{ $unidad->estado }}</td><td>{{ $unidad->habilitada_compra ? 'Sí' : 'No' }}</td><td>{{ $unidad->habilitada_venta ? 'Sí' : 'No' }}</td><td>{{ $unidad->precio_venta === null ? 'Sin precio' : \App\Support\Importe::mostrar($unidad->precio_venta) }}</td>
+                                <td>{{ $unidad->factor_conversion_base }}</td><td>{{ $existencias[$unidad->getKey()]['cantidad'] }}</td><td>{{ $unidad->estado }}</td><td>{{ $unidad->habilitada_compra ? 'Sí' : 'No' }}</td><td>{{ $unidad->habilitada_venta ? 'Sí' : 'No' }}</td><td>{{ $unidad->precio_venta === null ? 'Sin precio' : \App\Support\Importe::mostrar($unidad->precio_venta) }}</td>
                                 <td class="catalog-code">{{ $unidad->cod_barra ?? 'Sin código' }}</td><td>{{ $producto->unidadesComerciales->firstWhere('id_unidad_comercial', $unidad->id_unidad_fraccionamiento)?->nombre ?? '—' }}</td><td><a class="catalog-link" href="{{ route('catalogo.unidades.edit', ['producto' => $producto, 'unidad' => $unidad]) }}">Editar presentación</a></td></tr>
                         @empty
-                            <tr><td colspan="9">No hay presentaciones asociadas.</td></tr>
+                            <tr><td colspan="10">No hay presentaciones asociadas.</td></tr>
                         @endforelse
                     </tbody></table>
                 </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\BuscarProductosRequest;
 use App\Http\Requests\GuardarProductoRequest;
 use App\Services\CatalogoAuxiliarService;
+use App\Services\InventarioConsultaService;
 use App\Services\ProductoAdministracionService;
 use App\Services\ProductoConsultaService;
 use App\Services\ProductoHistorialService;
@@ -34,9 +35,16 @@ class ProductoController extends Controller
         ]));
     }
 
-    public function show(string $producto): View
+    public function show(string $producto, InventarioConsultaService $inventario): View
     {
-        return view('catalogo.productos.show', ['producto' => $this->productos->detalle($producto)]);
+        $registro = $this->productos->detalle($producto)->loadMissing('lotes.existenciasPresentacion');
+        $resumen = $inventario->resumen($registro);
+
+        return view('catalogo.productos.show', [
+            'producto' => $registro,
+            'existencias' => $resumen['presentaciones'],
+            'totalFisico' => $resumen['fisico'],
+        ]);
     }
 
     public function create(): View
@@ -48,14 +56,18 @@ class ProductoController extends Controller
 
     public function store(GuardarProductoRequest $request): RedirectResponse
     {
+        $datos = $request->validated();
         try {
-            $producto = $this->administracion->registrar($request->validated());
+            $producto = $this->administracion->registrar($datos);
         } catch (QueryException $exception) {
             return $this->errorPersistencia($request, $exception);
         }
 
-        return to_route('catalogo.productos.show', $producto)
-            ->with('status', 'Producto y unidad base registrados correctamente.');
+        $mensaje = isset($datos['empaque']['tipo'])
+            ? 'Producto y empaque registrados. Si hay un blíster, actívalo primero. Después edita la Caja para habilitar su compra.'
+            : 'Producto y unidad base registrados correctamente.';
+
+        return to_route('catalogo.productos.show', $producto)->with('status', $mensaje);
     }
 
     public function edit(string $producto): View

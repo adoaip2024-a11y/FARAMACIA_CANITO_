@@ -1,4 +1,4 @@
-import { protectProductForm } from './product-form.js';
+import { initializePackPrices, initializeProductPackaging, protectProductForm } from './product-form.js';
 
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     const input = document.getElementById(button.getAttribute('aria-controls'));
@@ -58,4 +58,8 @@ document.querySelectorAll('[data-sale-form]').forEach(initializeSaleForm);
 document.querySelectorAll('[data-client-saved]').forEach(announceSavedClient);
 
 // Después de cargar las líneas iniciales, para que la foto del formulario las incluya y no marque cambios inexistentes.
-document.querySelectorAll('[data-product-form]').forEach(protectProductForm);
+document.querySelectorAll('[data-product-form]').forEach((form) => {
+    initializeProductPackaging(form);
+    initializePackPrices(form);
+    protectProductForm(form);
+});

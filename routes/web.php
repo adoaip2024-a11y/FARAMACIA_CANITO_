@@ -34,7 +34,7 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)
-        ->middleware(['active.account', 'administrator'])
+        ->middleware('active.account')
         ->name('dashboard');
 
     Route::prefix('cuenta')->name('cuenta.')->middleware('active.account')->controller(CuentaController::class)->group(function (): void {
@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('/nuevo', 'create')->name('create');
             Route::post('/', 'store')->name('store');
+            Route::post('/cargos', 'registrarCargo')->name('cargos.store');
             Route::get('/{empleado}', 'show')->whereNumber('empleado')->name('show');
             Route::get('/{empleado}/editar', 'edit')->whereNumber('empleado')->name('edit');
             Route::patch('/{empleado}', 'update')->whereNumber('empleado')->name('update');
@@ -55,7 +56,7 @@ Route::middleware('auth')->group(function (): void {
             Route::patch('/{empleado}/cuenta/contrasena', 'restablecerContrasena')->whereNumber('empleado')->name('cuenta.contrasena');
         });
 
-    Route::prefix('ventas')->name('ventas.')->middleware(['active.account', 'administrator'])->group(function (): void {
+    Route::prefix('ventas')->name('ventas.')->middleware(['active.account', 'can:operar-ventas'])->group(function (): void {
         Route::get('/', [VentaController::class, 'index'])->name('index');
         Route::get('/nueva', [VentaController::class, 'create'])->name('create');
         Route::get('/presentaciones', [VentaController::class, 'presentaciones'])->name('presentaciones');

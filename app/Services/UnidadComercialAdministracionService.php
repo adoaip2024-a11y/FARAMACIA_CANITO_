@@ -81,6 +81,9 @@ class UnidadComercialAdministracionService
                     }
                 };
                 $aprobacion === null ? $validar() : $this->almacen()->simular($aprobacion, $validar);
+                if ($datos['calcular_precios'] ?? false) {
+                    $this->calcularPrecios($propuesta, $unidades);
+                }
                 $this->persistir($propuesta);
                 if ($aprobacion !== null) {
                     $this->almacen()->guardar($aprobacion);
@@ -156,6 +159,28 @@ class UnidadComercialAdministracionService
     }
 
     /** @param Collection<int, UnidadComercial> $unidades */
+    /** @param Collection<int, UnidadComercial> $unidades Presentaciones bloqueadas del mismo producto. */
+    private function calcularPrecios(UnidadComercial $base, Collection $unidades): void
+    {
+        if (! $base->es_unidad_base || $base->precio_venta === null || $base->precio_venta === '0.0000') {
+            throw ValidationException::withMessages(['precio_venta' => 'Introduce el precio de venta de una unidad base, mayor que cero.']);
+        }
+        $importes = app(ImporteCompraService::class);
+        foreach ($unidades as $unidad) {
+            if ($unidad->es_unidad_base) {
+                continue;
+            }
+            try {
+                $unidad->precio_venta = $importes->subtotal($unidad->factor_conversion_base, $base->precio_venta);
+            } catch (ValidationException) {
+                throw ValidationException::withMessages(['precio_venta' => 'El precio calculado para '.$unidad->nombre.' supera el importe permitido.']);
+            }
+            if ($unidad->isDirty('precio_venta')) {
+                $this->persistir($unidad);
+            }
+        }
+    }
+
     private function validarDestinosActivos(Collection $unidades): void
     {
         foreach ($unidades as $unidad) {

@@ -63,12 +63,22 @@ class ComprobanteVentaTest extends TestCase
             ->assertOk()->assertSeeInOrder(['Ver comprobante'])->assertSee(route('ventas.comprobante', $this->venta));
     }
 
-    public function test_only_active_administrators_open_existing_receipts(): void
+    public function test_el_vendedor_solo_puede_consultar_sus_propias_ventas(): void
     {
         $this->get(route('ventas.comprobante', $this->venta))->assertRedirectToRoute('login');
 
         $vendedor = User::factory()->for(Rol::factory(), 'rol')->create();
-        $this->actingAs($vendedor)->get(route('ventas.comprobante', $this->venta))->assertForbidden();
+        $this->actingAs($vendedor)->get(route('ventas.comprobante', $this->venta))->assertNotFound();
+        $this->get(route('ventas.show', $this->venta))->assertNotFound();
+        $this->get(route('ventas.index', ['id_usuario' => $this->administrador->getKey()]))->assertOk()
+            ->assertViewHas('ventas', fn ($ventas): bool => $ventas->total() === 0);
+        DB::table('venta')->where('id_venta', $this->venta)->update(['id_usuario' => $vendedor->getKey()]);
+        $this->get(route('ventas.comprobante', $this->venta))->assertOk()->assertSee('Guardar como PDF')->assertSee('data-print', false);
+        $this->get(route('ventas.index'))->assertOk()->assertViewHas('ventas', fn ($ventas): bool => $ventas->total() === 1);
+        $this->actingAs(User::factory()->for($vendedor->rol, 'rol')->create());
+        $this->get(route('ventas.comprobante', $this->venta))->assertNotFound();
+        $this->get(route('ventas.show', $this->venta))->assertNotFound();
+        $this->get(route('ventas.index'))->assertOk()->assertViewHas('ventas', fn ($ventas): bool => $ventas->total() === 0);
 
         $this->actingAs($this->administrador)->get('/ventas/999/comprobante')->assertNotFound();
         $this->get('/ventas/abc/comprobante')->assertNotFound();
