@@ -91,6 +91,11 @@ class User extends Authenticatable
         return $this->rol?->nombre === Rol::ADMINISTRATOR;
     }
 
+    public function puedeOperarVentas(): bool
+    {
+        return $this->isActive() && ($this->isAdministrator() || Str::lower(trim($this->rol->nombre)) === 'vendedor');
+    }
+
     /**
      * Get the attributes that should be cast.
      *

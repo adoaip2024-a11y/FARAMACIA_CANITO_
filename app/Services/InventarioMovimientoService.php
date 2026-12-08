@@ -29,6 +29,12 @@ class InventarioMovimientoService
         if (! $usuario->isActive() || ! $usuario->isAdministrator()) {
             throw new AuthorizationException;
         }
+
+        return $this->registrarMovimiento($producto, $clave, $usuario, $coincide, $crear);
+    }
+
+    private function registrarMovimiento(int|string $producto, string $clave, User $usuario, Closure $coincide, Closure $crear): object
+    {
         if (preg_match('/\A[A-Za-z0-9:_-]{1,150}\z/', $clave) !== 1) {
             throw ValidationException::withMessages(['clave_operacion' => 'La clave de operación es inválida.']);
         }
@@ -145,6 +151,9 @@ class InventarioMovimientoService
 
     public function apertura(int|string $producto, array $datos, User $usuario, ?Venta $venta = null): object
     {
+        if ($venta === null ? (! $usuario->isActive() || ! $usuario->isAdministrator()) : ! $usuario->puedeOperarVentas()) {
+            throw new AuthorizationException;
+        }
         if ($venta !== null && ($venta->getConnection()->transactionLevel() === 0 || $venta->estado !== 'BORRADOR'
             || (string) $venta->id_usuario !== (string) $usuario->getKey())) {
             throw new LogicException('La apertura de venta debe pertenecer a su transacción y usuario creador.');
@@ -155,7 +164,7 @@ class InventarioMovimientoService
         $loteId = $this->conversiones->entero($datos['id_lote'], 'id_lote');
         $unidadId = $this->conversiones->entero($datos['id_unidad_comercial'], 'id_unidad_comercial');
 
-        return $this->ejecutar($producto, $clave, $usuario,
+        return $this->registrarMovimiento($producto, $clave, $usuario,
             function (object $m, Producto $p) use ($observacion, $cantidad, $loteId, $unidadId, $venta): bool {
                 $filas = $this->filas($m);
                 $origen = array_values(array_filter($filas, static fn (object $f): bool => str_starts_with($f->cantidad, '-')));
@@ -376,7 +385,7 @@ class InventarioMovimientoService
     /** @param iterable<Producto> $productos */
     public function salidaVenta(Venta $venta, iterable $productos, User $usuario): object
     {
-        if (! $usuario->isActive() || ! $usuario->isAdministrator()) {
+        if (! $usuario->puedeOperarVentas()) {
             throw new AuthorizationException;
         }
         $db = $venta->getConnection();

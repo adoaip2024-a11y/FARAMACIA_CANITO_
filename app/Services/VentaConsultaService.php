@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Producto;
 use App\Models\UnidadComercial;
+use App\Models\User;
 use App\Models\Venta;
 use App\Support\BusquedaLiteral;
 use Brick\Math\BigInteger;
@@ -17,9 +18,17 @@ class VentaConsultaService
     public function __construct(private readonly PoliticaPresentacionService $politica, private readonly InventarioMatrizService $matriz,
         private readonly InventarioFifoService $lotes, private readonly ImporteCompraService $importes) {}
 
-    public function listar(array $filtros, int $pagina = 1): LengthAwarePaginator
+    /** @return Builder<Venta> */
+    private function ventasVisibles(User $usuario): Builder
     {
-        $query = Venta::query()->with('cliente')->withCount('detalles')->orderByDesc('fecha')->orderByDesc('hora')->orderByDesc('id_venta');
+        abort_unless($usuario->puedeOperarVentas(), 403);
+
+        return $usuario->isAdministrator() ? Venta::query() : Venta::query()->whereBelongsTo($usuario, 'usuario');
+    }
+
+    public function listar(User $usuario, array $filtros, int $pagina = 1): LengthAwarePaginator
+    {
+        $query = $this->ventasVisibles($usuario)->with('cliente')->withCount('detalles')->orderByDesc('fecha')->orderByDesc('hora')->orderByDesc('id_venta');
         if (! empty($filtros['buscar'])) {
             $patron = BusquedaLiteral::patron($filtros['buscar']);
             $query->where(static fn (Builder $q): Builder => $q->whereRaw("nro_comprobante LIKE ? ESCAPE '!'", [$patron])
@@ -39,9 +48,9 @@ class VentaConsultaService
         return $query->paginate(25, ['*'], 'pagina', $pagina)->withQueryString();
     }
 
-    public function detalle(int|string $id): array
+    public function detalle(User $usuario, int|string $id): array
     {
-        $venta = Venta::query()->with(['cliente', 'usuario:id_usuario,login', 'detalles.unidadComercial.producto',
+        $venta = $this->ventasVisibles($usuario)->with(['cliente', 'usuario:id_usuario,login', 'detalles.unidadComercial.producto',
             'detalles.asignacionesLote.lote', 'pagos.tipoPago'])->findOrFail($id);
         $movimientos = $venta->getConnection()->table('movimiento_presentacion')->where('id_venta', $id)->orderBy('id_movimiento_presentacion')->get();
 
@@ -49,9 +58,9 @@ class VentaConsultaService
     }
 
     /** Venta con lo que muestra su comprobante: cliente, empleado que la registró, productos con sus lotes y pagos, en orden de registro. */
-    public function comprobante(int|string $id): Venta
+    public function comprobante(User $usuario, int|string $id): Venta
     {
-        return Venta::query()->with([
+        return $this->ventasVisibles($usuario)->with([
             'cliente',
             'usuario.empleado',
             'detalles' => static fn (HasMany $q): HasMany => $q->orderBy('id_detalle_venta'),

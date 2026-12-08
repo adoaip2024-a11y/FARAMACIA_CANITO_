@@ -1,6 +1,6 @@
 @php
     $usuario = $empleado->usuario;
-    $soloAdministrador = 'Hoy solo el rol '.\App\Models\Rol::ADMINISTRATOR.' entra a las pantallas de la farmacia. Una cuenta con otro rol solo puede cambiar su contraseña hasta que se definan los permisos de ese rol.';
+    $ayudaCargo = 'Administrador gestiona la farmacia. Vendedor puede vender, cobrar y consultar sus comprobantes. Los demás cargos tienen acceso a su cuenta.';
 @endphp
 <x-layouts.app :title="'Personal · '.$empleado->fullName()">
     <div class="dashboard-page catalog-page">
@@ -49,7 +49,7 @@
                             @csrf
                             <div class="catalog-form-grid">
                                 <div class="catalog-field"><label for="login">Nombre de usuario *</label><input id="login" name="login" type="text" maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ is_string(old('login')) ? old('login') : '' }}" required aria-describedby="login-help @error('login') login-error @enderror" @error('login') aria-invalid="true" @enderror><p id="login-help" class="catalog-form-help">Un nombre como carla.quispe o un correo como carla@gmail.com. Sin espacios ni tildes; se guarda en minúsculas.</p>@error('login')<p id="login-error" class="field-error">{{ $message }}</p>@enderror</div>
-                                <div class="catalog-field"><label for="id_rol">Cargo del empleado *</label><select id="id_rol" name="id_rol" required aria-describedby="id_rol-help @error('id_rol') id_rol-error @enderror" @error('id_rol') aria-invalid="true" @enderror><option value="">Elige un cargo</option>@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', session('cargo_registrado')) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select><p id="id_rol-help" class="catalog-form-help">{{ $soloAdministrador }}</p>@error('id_rol')<p id="id_rol-error" class="field-error">{{ $message }}</p>@enderror</div>
+                                <div class="catalog-field"><label for="id_rol">Cargo del empleado *</label><select id="id_rol" name="id_rol" required aria-describedby="id_rol-help @error('id_rol') id_rol-error @enderror" @error('id_rol') aria-invalid="true" @enderror><option value="">Elige un cargo</option>@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', session('cargo_registrado')) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select><p id="id_rol-help" class="catalog-form-help">{{ $ayudaCargo }}</p>@error('id_rol')<p id="id_rol-error" class="field-error">{{ $message }}</p>@enderror</div>
                                 @include('personal.campos-contrasena', ['etiqueta' => 'Contraseña inicial'])
                             </div>
                             <div class="catalog-form-footer"><p class="catalog-form-help">La cuenta queda activa al crearla.</p><button class="catalog-button" type="submit">Crear cuenta</button></div>
@@ -74,7 +74,7 @@
                                 <div class="catalog-form-grid">
                                     <div class="catalog-field"><label for="nuevo_rol">Nuevo cargo</label><select id="nuevo_rol" name="id_rol" required aria-describedby="nuevo_rol-help">@foreach($roles as $rol)<option value="{{ $rol->getKey() }}" @selected((string) old('id_rol', session('cargo_registrado', $usuario->id_rol)) === (string) $rol->getKey())>{{ $rol->nombre }}</option>@endforeach</select></div>
                                 </div>
-                                <div class="catalog-form-footer"><p id="nuevo_rol-help">{{ $soloAdministrador }}</p><button class="catalog-button-secondary" type="submit">Guardar cargo</button></div>
+                                <div class="catalog-form-footer"><p id="nuevo_rol-help">{{ $ayudaCargo }}</p><button class="catalog-button-secondary" type="submit">Guardar cargo</button></div>
                             </form>
                         </details>
 

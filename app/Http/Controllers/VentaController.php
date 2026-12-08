@@ -27,7 +27,7 @@ class VentaController extends Controller
 
     public function index(BuscarVentaRequest $request): View
     {
-        return view('ventas.index', ['ventas' => $this->consulta->listar($request->validated(), $request->integer('pagina', 1)), 'filtros' => $request->validated()]);
+        return view('ventas.index', ['ventas' => $this->consulta->listar($request->user(), $request->validated(), $request->integer('pagina', 1)), 'filtros' => $request->validated()]);
     }
 
     public function create(Request $request): View
@@ -74,14 +74,14 @@ class VentaController extends Controller
         return response()->json(['data' => $this->clientes->buscar($request->string('buscar')->toString())]);
     }
 
-    public function show(string $venta): View
+    public function show(Request $request, string $venta): View
     {
-        return view('ventas.show', $this->consulta->detalle($venta));
+        return view('ventas.show', $this->consulta->detalle($request->user(), $venta));
     }
 
-    public function comprobante(string $venta): View
+    public function comprobante(Request $request, string $venta): View
     {
-        return view('ventas.comprobante', ['venta' => $this->consulta->comprobante($venta), 'emitido' => CarbonImmutable::now('America/La_Paz')]);
+        return view('ventas.comprobante', ['venta' => $this->consulta->comprobante($request->user(), $venta), 'emitido' => CarbonImmutable::now('America/La_Paz')]);
     }
 
     public function store(ConfirmarVentaRequest $request): RedirectResponse
