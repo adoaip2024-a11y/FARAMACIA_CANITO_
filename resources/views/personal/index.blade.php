@@ -7,6 +7,8 @@
                 <a class="catalog-button" href="{{ route('personal.create') }}">Nuevo empleado</a>
             </header>
             @include('inventario.avisos')
+            @include('personal.registrar-cargo')
+            <p class="catalog-form-help">Cargos disponibles: {{ $roles->pluck('nombre')->join(', ') }}</p>
             <form method="GET" action="{{ route('personal.index') }}" class="catalog-panel" role="search">
                 <div class="catalog-form-grid">
                     <div class="catalog-field"><label for="buscar">Nombre, apellido, CI o usuario</label><input type="search" id="buscar" name="buscar" maxlength="255" value="{{ $filtros['buscar'] ?? '' }}" placeholder="Buscar empleado"></div>
@@ -17,7 +19,7 @@
             <section class="catalog-results" aria-labelledby="personal-heading">
                 <div class="catalog-results-heading"><h2 id="personal-heading">Empleados registrados</h2><span>{{ $empleados->firstItem() ?? 0 }}–{{ $empleados->lastItem() ?? 0 }} de {{ $empleados->total() }}</span></div>
                 <div class="catalog-table-scroll" role="region" aria-label="Tabla de empleados" tabindex="0">
-                    <table class="catalog-table"><thead><tr><th scope="col">Empleado</th><th scope="col">CI</th><th scope="col">Teléfono</th><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col">Acceso</th><th scope="col">Acciones</th></tr></thead><tbody>
+                    <table class="catalog-table"><thead><tr><th scope="col">Empleado</th><th scope="col">CI</th><th scope="col">Teléfono</th><th scope="col">Usuario</th><th scope="col">Cargo</th><th scope="col">Acceso</th><th scope="col">Acciones</th></tr></thead><tbody>
                         @forelse($empleados as $empleado)
                             @php $acceso = $personal->acceso($empleado); @endphp
                             <tr>

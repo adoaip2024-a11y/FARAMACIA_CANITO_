@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::get('/nuevo', 'create')->name('create');
             Route::post('/', 'store')->name('store');
+            Route::post('/cargos', 'registrarCargo')->name('cargos.store');
             Route::get('/{empleado}', 'show')->whereNumber('empleado')->name('show');
             Route::get('/{empleado}/editar', 'edit')->whereNumber('empleado')->name('edit');
             Route::patch('/{empleado}', 'update')->whereNumber('empleado')->name('update');

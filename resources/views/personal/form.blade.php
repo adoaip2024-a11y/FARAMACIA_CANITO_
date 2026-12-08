@@ -22,7 +22,7 @@
         <x-admin-header active="personal" />
         <main id="main-content" class="catalog-main">
             <nav class="catalog-breadcrumb" aria-label="Ruta de navegación"><a href="{{ route('personal.index') }}">Personal</a><span aria-hidden="true">/</span>@if($editar)<a href="{{ route('personal.show', $empleado) }}">{{ $empleado->fullName() }}</a><span aria-hidden="true">/</span><span>Editar</span>@else<span>Nuevo</span>@endif</nav>
-            <header class="catalog-heading"><div><p class="catalog-eyebrow">DATOS DEL EMPLEADO</p><h1>{{ $titulo }}</h1><p>Nombre, CI, sueldo y fecha de contratación son obligatorios, y al menos un apellido. El CI no puede repetirse.@unless($editar) La cuenta para iniciar sesión se crea después, desde la ficha del empleado.@endunless</p></div></header>
+            <header class="catalog-heading"><div><p class="catalog-eyebrow">DATOS DEL EMPLEADO</p><h1>{{ $titulo }}</h1><p>Nombre, CI, sueldo y fecha de contratación son obligatorios, y al menos un apellido. El CI no puede repetirse.@unless($editar) Al registrar al empleado se abrirá su ficha. Allí podrás elegir o crear su cargo y asignárselo al crear su cuenta.@endunless</p></div></header>
             @include('inventario.avisos')
             <form method="POST" action="{{ $editar ? route('personal.update', $empleado) : route('personal.store') }}" class="catalog-form" data-product-form data-unsaved="{{ $errors->any() ? 'true' : 'false' }}">
                 @csrf

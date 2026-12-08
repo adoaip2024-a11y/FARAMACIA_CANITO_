@@ -82,6 +82,44 @@ class PersonalTest extends TestCase
             ->assertSee('Hoy solo el rol Administrador entra a las pantallas de la farmacia.');
     }
 
+    public function test_un_cargo_nuevo_se_asigna_a_un_empleado_y_se_puede_reutilizar(): void
+    {
+        $this->actingAs($this->administrador);
+        $this->get(route('personal.index'))->assertOk()->assertSee('Registrar un cargo nuevo');
+        $this->post(route('personal.store'), ['nombre' => 'Luisa', 'paterno' => 'Prueba', 'ci' => '8000008',
+            'sueldo' => '3500', 'fecha_contratacion' => '2026-12-01'])->assertSessionHasNoErrors();
+        $empleada = Empleado::query()->where('ci', '8000008')->sole();
+        $this->post(route('personal.cargos.store'), ['nombre_cargo' => '  Auxiliar   de farmacia ', 'empleado' => $empleada->getKey()])
+            ->assertRedirect(route('personal.show', $empleada))->assertSessionHasNoErrors();
+        $rol = Rol::query()->where('nombre', 'Auxiliar de farmacia')->sole();
+        $this->get(route('personal.show', $empleada))->assertOk()->assertSee('value="'.$rol->getKey().'" selected', false);
+        $this->assertNull($empleada->usuario);
+
+        $this->post(route('personal.cuenta.store', $empleada), ['login' => 'luisa.prueba', 'id_rol' => $rol->getKey(),
+            'password' => 'clavePrueba123', 'password_confirmation' => 'clavePrueba123'])->assertSessionHasNoErrors();
+        $cuenta = $empleada->refresh()->usuario;
+        $this->assertTrue($cuenta->rol->is($rol));
+        $this->assertFalse($cuenta->isAdministrator());
+        $this->post(route('personal.cargos.store'), ['nombre_cargo' => 'Encargado de turno'])->assertRedirect(route('personal.index'));
+        $otroCargo = Rol::query()->where('nombre', 'Encargado de turno')->sole();
+        $this->patch(route('personal.cuenta.update', $empleada), ['id_rol' => $otroCargo->getKey()])->assertSessionHasNoErrors();
+        $this->assertTrue($cuenta->refresh()->rol->is($otroCargo));
+        $this->assertTrue($this->administrador->refresh()->isAdministrator());
+        $this->actingAs($cuenta)->get(route('personal.index'))->assertForbidden();
+    }
+
+    public function test_el_alta_de_cargo_rechaza_duplicados_inactivos_y_campos_de_acceso(): void
+    {
+        $this->actingAs($this->administrador);
+        Rol::factory()->create(['nombre' => 'Auxiliar', 'estado' => 'INACTIVO']);
+        foreach (['', str_repeat('a', 256), ' administrador ', 'Auxiliar', 'veNDEdor'] as $nombre) {
+            $this->post(route('personal.cargos.store'), ['nombre_cargo' => $nombre])->assertSessionHasErrors('nombre_cargo');
+        }
+        $this->post(route('personal.cargos.store'), ['nombre_cargo' => 'Nuevo', 'estado' => 'ACTIVO'])->assertSessionHasErrors('estado');
+        $this->post(route('personal.cargos.store'), ['nombre_cargo' => 'Nuevo', 'empleado' => 99999])->assertSessionHasErrors('empleado');
+        $this->assertSame(3, Rol::query()->count());
+    }
+
     public function test_employee_data_is_validated_in_spanish(): void
     {
         $this->actingAs($this->administrador);
@@ -143,7 +181,7 @@ class PersonalTest extends TestCase
         $this->assertSame(['carla.q', 'ACTIVO', (string) $this->rolVendedor->getKey(), '2026-12-07'],
             [$cuenta->login, $cuenta->estado, (string) $cuenta->id_rol, $cuenta->fecha_creacion->timezone('America/La_Paz')->toDateString()]);
         $this->assertTrue(Hash::check('farmacia2026', $cuenta->password));
-        $this->get(route('personal.show', $carla))->assertOk()->assertSeeInOrder(['Cuenta habilitada', 'carla.q', 'Vendedor', 'ACTIVO', 'Cambiar rol', 'Desactivar cuenta', 'Restablecer contraseña']);
+        $this->get(route('personal.show', $carla))->assertOk()->assertSeeInOrder(['Cuenta habilitada', 'carla.q', 'Vendedor', 'ACTIVO', 'Cambiar cargo', 'Desactivar cuenta', 'Restablecer contraseña']);
 
         $this->post(route('logout'));
         $this->post(route('login.store'), ['login' => 'CARLA.Q', 'password' => 'farmacia2026'])->assertRedirect(route('dashboard'));
@@ -227,7 +265,7 @@ class PersonalTest extends TestCase
         $this->actingAs($this->administrador);
 
         $this->get(route('personal.show', $propio))->assertOk()->assertSee('Es tu propia cuenta.')->assertSee(route('cuenta.contrasena.edit'))
-            ->assertDontSee('Cambiar rol')->assertDontSee('Desactivar cuenta')->assertDontSee('Restablecer contraseña');
+            ->assertDontSee('Cambiar cargo')->assertDontSee('Desactivar cuenta')->assertDontSee('Restablecer contraseña');
         $this->patch(route('personal.cuenta.update', $propio), ['id_rol' => $this->rolVendedor->getKey()])
             ->assertSessionHasErrors(['cuenta' => 'No puedes cambiar tu propio rol. Pide a otro administrador que lo haga.']);
         $this->patch(route('personal.cuenta.update', $propio), ['estado' => 'INACTIVO'])->assertSessionHasErrors(['cuenta' => 'No puedes desactivar tu propia cuenta.']);
@@ -302,6 +340,7 @@ class PersonalTest extends TestCase
         $rutas = [['GET', '/personal'], ['GET', '/personal/nuevo'], ['POST', '/personal'], ['GET', "/personal/{$id}"], ['GET', "/personal/{$id}/editar"],
             ['PATCH', "/personal/{$id}"], ['POST', "/personal/{$id}/cuenta"], ['PATCH', "/personal/{$id}/cuenta"], ['PATCH', "/personal/{$id}/cuenta/contrasena"]];
 
+        $rutas[] = ['POST', '/personal/cargos'];
         foreach ($rutas as [$metodo, $ruta]) {
             $this->call($metodo, $ruta)->assertRedirectToRoute('login');
         }
@@ -312,6 +351,7 @@ class PersonalTest extends TestCase
         $this->get(route('cuenta.contrasena.edit'))->assertOk()->assertDontSee('Navegación principal')->assertDontSee('Personal</a>', false);
     }
 
+    #[TestWith(['POST', '/personal/cargos'])]
     #[TestWith(['POST', '/personal'])]
     #[TestWith(['PATCH', '/personal/1'])]
     #[TestWith(['POST', '/personal/1/cuenta'])]

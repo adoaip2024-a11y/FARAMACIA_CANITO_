@@ -34,6 +34,10 @@ Los seis accesos principales están en `resources/views/components/admin-header.
 - **Personal y contraseñas (diciembre de 2026).** Entorno: clon de desarrollo, PHPUnit con SQLite en memoria. Alcance: listado y filtros, alta y edición de empleados, CI repetido, sueldo y fecha inválidos, creación de cuentas e inicio de sesión con ellas, login repetido o inválido, roles inactivos, cambio de rol y de estado, restablecimiento con cierre de sesiones, protección de la cuenta propia, administrador desactivado mientras actúa, cambio de la contraseña propia con límite de intentos, permisos y CSRF. Resultado: pasan. Asunto abierto: probarlo en XAMPP con las cuentas reales.
 - Las evidencias completas se conservan de forma privada con sus huellas fuera del repositorio. Cada prueba nueva debe indicar entorno, alcance, resultado y asuntos abiertos.
 
+## Registro de cargos en desarrollo
+
+El 7 de diciembre de 2026 se probó, en la rama `feature/roles-personal` con SQLite en memoria, el registro de un empleado y un cargo, la creación de su cuenta con ese cargo y su reasignación posterior. Se comprobaron también nombres repetidos, roles inactivos, CSRF y la denegación de acceso a Personal para un cargo nuevo. Las 34 pruebas seleccionadas pasaron con 324 aserciones. La asignación usa `usuario.id_rol`. La definición de permisos operativos por cargo queda pendiente. La verificación en el navegador de XAMPP corresponde a la etapa de activación.
+
 ## Trabajo pendiente
 
 1. **Productos.** Completar y mejorar el formulario y los mensajes. Revisar dependencias entre catálogos, la selección de forma y medida, la definición de unidad base y la edición con historial. Verificar alta y edición en el navegador habitual.
