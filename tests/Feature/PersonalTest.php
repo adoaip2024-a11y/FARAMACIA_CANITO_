@@ -79,7 +79,7 @@ class PersonalTest extends TestCase
                 $empleado->fecha_contratacion->toDateString(), $empleado->estado]);
         $this->get(route('personal.show', $empleado))->assertOk()
             ->assertSeeInOrder(['Rosa Choque', 'Datos del empleado', 'Sueldo mensual Bs', '3500.50', '01/12/2026', 'Cuenta para iniciar sesión', 'Sin cuenta', 'Crear cuenta'])
-            ->assertSee('Hoy solo el rol Administrador entra a las pantallas de la farmacia.');
+            ->assertSee('Vendedor puede vender, cobrar y consultar sus comprobantes.');
     }
 
     public function test_un_cargo_nuevo_se_asigna_a_un_empleado_y_se_puede_reutilizar(): void
@@ -306,8 +306,8 @@ class PersonalTest extends TestCase
             $table->longText('payload');
             $table->integer('last_activity');
         });
-        DB::table('sessions')->insert([['id' => 'sesion-carla', 'user_id' => $cuenta->getKey(), 'payload' => '', 'last_activity' => 1],
-            ['id' => 'sesion-ana', 'user_id' => $this->administrador->getKey(), 'payload' => '', 'last_activity' => 1]]);
+        DB::table('sessions')->insert([['id' => 'sesion-carla', 'user_id' => $cuenta->getKey(), 'payload' => '', 'last_activity' => now()->timestamp],
+            ['id' => 'sesion-ana', 'user_id' => $this->administrador->getKey(), 'payload' => '', 'last_activity' => now()->timestamp]]);
         config(['session.driver' => 'database', 'session.connection' => null, 'session.table' => 'sessions']);
 
         $this->actingAs($this->administrador)->patch(route('personal.cuenta.contrasena', $carla), ['password' => 'nueva2026x', 'password_confirmation' => 'nueva2026x'])

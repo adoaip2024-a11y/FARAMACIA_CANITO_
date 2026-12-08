@@ -256,6 +256,17 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_un_vendedor_inicia_sesion_en_su_pantalla_aunque_antes_abriera_personal(): void
+    {
+        $vendedor = User::factory()->for(Rol::factory()->state(['nombre' => 'vendedor']), 'rol')->create();
+        $this->get(route('personal.index'))->assertRedirectToRoute('login');
+        $this->post(route('login.store'), ['login' => $vendedor->login, 'password' => 'password'])
+            ->assertRedirectToRoute('dashboard');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Mis ventas y comprobantes');
+        $this->get(route('personal.index'))->assertForbidden();
+        $this->get(route('cuenta.contrasena.edit'))->assertOk();
+    }
+
     public function test_forged_role_fields_cannot_promote_an_account(): void
     {
         $user = User::factory()->for(Rol::factory(), 'rol')->create();
@@ -270,7 +281,8 @@ class AuthenticationTest extends TestCase
         ])->assertRedirectToRoute('dashboard');
 
         $this->assertDatabaseHas('usuario', ['id_usuario' => $user->getKey(), 'id_rol' => $originalRole]);
-        $this->get(route('dashboard'))->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertViewIs('cuenta.inicio');
+        $this->get(route('personal.index'))->assertForbidden();
     }
 
     private function failLoginAttempts(User $user, int $attempts): void

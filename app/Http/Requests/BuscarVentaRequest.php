@@ -13,7 +13,7 @@ class BuscarVentaRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->isActive() === true && $this->user()->isAdministrator();
+        return $this->user()?->puedeOperarVentas() === true;
     }
 
     /**

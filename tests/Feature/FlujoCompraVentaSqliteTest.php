@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Producto;
+use App\Models\Rol;
 use App\Models\UnidadComercial;
 use App\Models\User;
 use App\Services\PoliticaPresentacionAlmacenService;
@@ -46,7 +47,9 @@ class FlujoCompraVentaSqliteTest extends TestCase
         $this->aprobarPresentaciones([$this->caja => ['compra', 'venta'], $this->tableta => ['venta']]);
     }
 
-    public function test_compra_recepcion_y_venta_con_pago_dividido_dejan_el_inventario_cuadrado(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_compra_recepcion_y_venta_con_pago_dividido_dejan_el_inventario_cuadrado(bool $comoVendedor): void
     {
         $this->actingAs($this->administrador);
 
@@ -76,7 +79,16 @@ class FlujoCompraVentaSqliteTest extends TestCase
         $this->assertInventarioCuadra(30);
         $this->get('/compras/'.$compra->id_compra)->assertOk()->assertSee('L-TARDE')->assertSee('L-PRONTO');
 
-        $this->get('/ventas/nueva')->assertOk();
+        $actor = $comoVendedor
+            ? User::factory()->for(Rol::factory()->state(['nombre' => 'vendedor']), 'rol')->create()
+            : $this->administrador;
+        $this->actingAs($actor)->get('/ventas/nueva')->assertOk();
+        if ($comoVendedor) {
+            $this->get('/ventas/nueva')->assertDontSee('Registrar un cliente nuevo');
+            $this->get(route('ventas.metodos-pago.index'))->assertForbidden();
+            $this->get(route('catalogo.productos.index'))->assertForbidden();
+            $this->get(route('inventario.index'))->assertForbidden();
+        }
         $this->getJson('/ventas/presentaciones?buscar=Paracetamol')->assertOk()->assertJsonCount(2, 'data');
         $respuesta = $this->post('/ventas', ['nro_comprobante' => 'CAN-PRUEBA-0001', 'id_cliente' => '', 'detalles' => [
             ['id_unidad_comercial' => (string) $this->caja, 'cantidad' => '1', 'precio_esperado' => '15.0000'],
@@ -87,6 +99,8 @@ class FlujoCompraVentaSqliteTest extends TestCase
         ]]);
         $venta = DB::table('venta')->sole();
         $respuesta->assertRedirect(route('ventas.show', $venta->id_venta))->assertSessionHasNoErrors();
+        $this->assertSame((string) $actor->getKey(), (string) $venta->id_usuario);
+        $this->get(route('ventas.comprobante', $venta->id_venta))->assertOk();
         $this->assertSame(['CONFIRMADA', '19.8000'], [$venta->estado, $venta->monto_total]);
         $this->assertSame('Cliente no registrado', DB::table('cliente')->where('id_cliente', $venta->id_cliente)->value('nombre'));
         $this->assertSame([[$this->tableta, 3, '1.6000', '4.8000'], [$this->caja, 1, '15.0000', '15.0000']], DB::table('detalle_venta')->orderBy('id_unidad_comercial')->get()
@@ -101,7 +115,12 @@ class FlujoCompraVentaSqliteTest extends TestCase
         $this->assertInventarioCuadra(17);
 
         $this->get('/ventas/'.$venta->id_venta)->assertOk()->assertSee('19.80')->assertSee('9.80')->assertSee('VOUCHER-1');
-        $this->get('/inventario/productos/'.$this->producto)->assertOk()->assertSee('L-TARDE');
+        $inventario = $this->get('/inventario/productos/'.$this->producto);
+        if ($comoVendedor) {
+            $inventario->assertForbidden();
+        } else {
+            $inventario->assertOk()->assertSee('L-TARDE');
+        }
 
         $this->post('/ventas', ['nro_comprobante' => 'CAN-PRUEBA-0001', 'id_cliente' => '', 'detalles' => [
             ['id_unidad_comercial' => (string) $this->caja, 'cantidad' => '1', 'precio_esperado' => '15.0000'],

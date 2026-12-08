@@ -270,14 +270,14 @@ class AuthenticationWithoutDatabaseTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_a_non_administrator_cannot_access_the_dashboard(): void
+    public function test_a_vendor_can_open_their_own_home(): void
     {
         $user = $this->dashboardUser();
         $user->rol->nombre = 'Vendedor';
 
         $response = $this->actingAs($user)->get(route('dashboard'));
 
-        $response->assertForbidden();
+        $response->assertOk()->assertViewIs('cuenta.inicio')->assertSee('Nueva venta');
     }
 
     private function makeUser(): User
