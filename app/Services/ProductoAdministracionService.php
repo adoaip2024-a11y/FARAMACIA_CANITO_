@@ -47,6 +47,7 @@ class ProductoAdministracionService
                     throw ValidationException::withMessages(['guardar' => 'No se pudo registrar la unidad base.']);
                 }
 
+                $this->registrarEmpaqueInicial($producto, $base, $datos['empaque'] ?? []);
                 $producto->setRelation('unidadBase', $base);
 
                 return $producto;
@@ -86,6 +87,45 @@ class ProductoAdministracionService
 
             return $producto;
         });
+    }
+
+    /** @param array{tipo?: ?string, unidades_por_caja?: ?string, blisteres_por_caja?: ?string, unidades_por_blister?: ?string} $empaque */
+    private function registrarEmpaqueInicial(Producto $producto, UnidadComercial $base, array $empaque): void
+    {
+        $tipo = $empaque['tipo'] ?? null;
+        if ($tipo === null) {
+            return;
+        }
+
+        $conversion = app(ConversionPresentacionService::class);
+        $presentaciones = app(UnidadComercialAdministracionService::class);
+        $destino = $base;
+
+        if ($tipo === 'caja_blister') {
+            $porBlister = $conversion->entero($empaque['unidades_por_blister'], 'empaque.unidades_por_blister');
+            $blisteres = $conversion->entero($empaque['blisteres_por_caja'], 'empaque.blisteres_por_caja');
+            try {
+                $porCaja = $conversion->cantidadBase($blisteres, $porBlister);
+            } catch (ValidationException) {
+                throw ValidationException::withMessages(['empaque.blisteres_por_caja' => 'El total de unidades por caja supera el máximo admitido.']);
+            }
+
+            $destino = $presentaciones->registrar($producto->getKey(), [
+                'nombre' => 'Blíster x '.$porBlister,
+                'sigla' => 'BL',
+                'factor_conversion_base' => $porBlister,
+                'id_unidad_fraccionamiento' => $base->getKey(),
+            ]);
+        } else {
+            $porCaja = $conversion->entero($empaque['unidades_por_caja'], 'empaque.unidades_por_caja');
+        }
+
+        $presentaciones->registrar($producto->getKey(), [
+            'nombre' => 'Caja x '.$porCaja,
+            'sigla' => 'CJ',
+            'factor_conversion_base' => $porCaja,
+            'id_unidad_fraccionamiento' => $destino->getKey(),
+        ]);
     }
 
     /** @param array<string, mixed> $datos */

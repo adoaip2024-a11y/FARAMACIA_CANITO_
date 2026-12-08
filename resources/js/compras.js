@@ -1,3 +1,5 @@
+import { initializePresentationPicker } from './combobox.js';
+
 const MAX_MONEY = 999999999999999999n;
 
 export function moneyUnits(value) {
@@ -52,20 +54,19 @@ export function receptionBalance(values, expected, factor) {
 export function initializePurchaseForm(form) {
     const container = form.querySelector('[data-purchase-lines]');
     const output = form.querySelector('[data-purchase-total]');
-    const search = form.querySelector('[data-purchase-search]');
-    const results = form.querySelector('[data-purchase-results]');
     const status = form.querySelector('[data-purchase-search-status]');
     const submit = form.querySelector('[data-product-submit]');
     const rows = [];
     let sequence = 0;
-    let pendingSearch;
     const change = () => form.dispatchEvent(new Event('input', { bubbles: true }));
     const update = () => {
         submit.disabled = rows.length === 0;
         let total = 0n;
         let valid = true;
         rows.forEach((row) => {
+            row.equivalence.textContent = '';
             try {
+                row.equivalence.textContent = 'Al recibir esta cantidad ingresarán ' + (quantity(row.amount.value) * quantity(row.factor)) + ' unidades de ' + row.baseName + '.';
                 const units = quantity(row.amount.value) * moneyUnits(row.cost.value);
                 row.subtotal.textContent = formatMoney(units);
                 total += units;
@@ -95,37 +96,24 @@ export function initializePurchaseForm(form) {
             element.inputMode = mode; element.maxLength = max; element.addEventListener('input', update);
             wrapper.append(element); fields.append(wrapper); return element;
         };
-        const amount = input('cantidad', 'Cantidad de presentaciones *', initial.cantidad ?? '1', '[1-9][0-9]*', 'numeric', 20);
-        const cost = input('costo_unitario', 'Costo por presentación Bs *', displayMoney(initial.costo_unitario ?? ''), '(0|[1-9][0-9]*)(\\.[0-9]{1,4})?', 'decimal', 19);
+        const amount = input('cantidad', 'Cantidad que compras (' + unit.presentacion + ') *', initial.cantidad ?? '1', '[1-9][0-9]*', 'numeric', 20);
+        const cost = input('costo_unitario', 'Costo que pagas al proveedor por 1 ' + unit.presentacion + ' (Bs) *', displayMoney(initial.costo_unitario ?? ''), '(0|[1-9][0-9]*)(\\.[0-9]{1,4})?', 'decimal', 19);
         const subtotal = document.createElement('output');
         const label = document.createElement('p'); label.textContent = 'Subtotal Bs: '; label.append(subtotal); fields.append(label);
         panel.append(fields);
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'catalog-back'; remove.textContent = 'Quitar detalle';
-        const row = { panel, amount, cost, subtotal }; rows.push(row);
+        const equivalence = document.createElement('p');
+        equivalence.className = 'catalog-form-help';
+        panel.append(equivalence);
+        const row = { panel, amount, cost, subtotal, equivalence, factor: unit.factor, baseName: unit.unidad_base || 'la unidad base' }; rows.push(row);
         remove.addEventListener('click', () => { rows.splice(rows.indexOf(row), 1); panel.remove(); update(); change(); });
         panel.append(remove); container.append(panel); sequence += 1; update(); if (dirty) { change(); amount.focus(); }
     };
-    form.querySelector('[data-purchase-search-button]').addEventListener('click', async () => {
-        pendingSearch?.abort(); pendingSearch = new AbortController();
-        const current = pendingSearch;
-        status.textContent = 'Buscando presentaciones...'; results.replaceChildren();
-        try {
-            const url = new URL(form.dataset.searchUrl, window.location.origin); url.searchParams.set('buscar', search.value);
-            const response = await fetch(url, { signal: current.signal, credentials: 'same-origin', headers: { Accept: 'application/json' } });
-            if (!response.ok) { throw new Error('Consulta no disponible'); }
-            const data = await response.json();
-            data.data.forEach((unit) => {
-                const item = document.createElement('li'); const button = document.createElement('button');
-                button.type = 'button'; button.className = 'catalog-link'; button.textContent = unit.nombre + ' · ' + unit.presentacion + ' · factor ' + unit.factor;
-                button.addEventListener('click', () => add(unit)); item.append(button); results.append(item);
-            });
-            status.textContent = data.data.length ? data.data.length + ' presentaciones disponibles (máximo 30). Agrega la que deseas comprar.' : 'Sin presentaciones activas con compra habilitada y clasificación aprobada. Revisa su autorización comercial en Catálogo.';
-        } catch (error) {
-            if (error.name !== 'AbortError') { status.textContent = 'No se pudo consultar el catálogo. Revisa la sesión e inténtalo nuevamente.'; }
-        }
-    });
-    search.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') { event.preventDefault(); form.querySelector('[data-purchase-search-button]').click(); }
+    initializePresentationPicker(form.querySelector('[data-purchase-search]'), {
+        url: form.dataset.searchUrl,
+        label: (unit) => unit.nombre + ' · ' + unit.presentacion + ' · ' + unit.factor + ' unidades base',
+        emptyText: 'No hay presentaciones habilitadas para compra. Puedes revisarlas en Catálogo.',
+        onSelect: (unit) => add(unit),
     });
     try { JSON.parse(form.querySelector('[data-purchase-initial]').textContent).forEach((row) => add(row.unidad, row, false)); }
     catch { status.textContent = 'Revisa los detalles del formulario antes de guardar.'; }

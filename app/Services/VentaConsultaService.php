@@ -6,7 +6,6 @@ use App\Models\Producto;
 use App\Models\UnidadComercial;
 use App\Models\Venta;
 use App\Support\BusquedaLiteral;
-use Brick\Math\BigInteger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -98,27 +97,21 @@ class VentaConsultaService
         $q = UnidadComercial::query()->where('estado', 'ACTIVO')->where('habilitada_venta', 1)
             ->whereHas('producto', static fn (Builder $p): Builder => $p->where('estado', 'ACTIVO'))
             ->with(['producto.unidadesComerciales', 'producto.lotes.existenciasPresentacion']);
-        if (trim($buscar) !== '') {
-            $patron = BusquedaLiteral::patron(trim($buscar));
-            $q->where(static fn (Builder $u): Builder => $u->where('cod_barra', trim($buscar))->orWhereHas('producto',
-                static fn (Builder $p): Builder => $p->whereRaw("nombre LIKE ? ESCAPE '!'", [$patron])->orWhereRaw("concentracion LIKE ? ESCAPE '!'", [$patron])));
-        }
+        $q->coincideConBusqueda($buscar);
         $resultado = [];
-        foreach ($q->orderBy('id_producto')->orderBy('factor_conversion_base')->orderBy('id_unidad_comercial')->limit(100)->get() as $u) {
+        foreach ($q->orderBy('id_producto')->orderBy('factor_conversion_base')->orderBy('id_unidad_comercial')->lazy(100) as $u) {
             try {
                 $this->validarPresentacion($u->producto, $u);
                 $this->matriz->verificarCompleta($u->producto);
-                $aperturas = $this->lotes->aperturasNecesarias($u->producto, $u, '1', $this->aperturasPermitidas($u->producto));
+                $disponibilidad = $this->lotes->disponibilidadVenta($u->producto, $u, $this->aperturasPermitidas($u->producto));
             } catch (ValidationException) {
                 continue;
             }
-            $fisicas = BigInteger::zero();
-            foreach ($this->lotes->lotesVigentes($u->producto) as $lote) {
-                $fisicas = $fisicas->plus($lote->existenciasPresentacion->firstWhere('id_unidad_comercial', $u->getKey())?->cantidad ?? '0');
+            if ($disponibilidad['stock_vendible'] === '0') {
+                continue;
             }
             $resultado[] = ['id' => (string) $u->getKey(), 'nombre' => $u->producto->nombre.' · '.$u->producto->concentracion,
-                'presentacion' => $u->nombre, 'factor' => (string) $u->factor_conversion_base, 'precio_unitario' => $u->precio_venta,
-                'stock_directo' => (string) $fisicas, 'requiere_apertura' => $aperturas !== []];
+                'presentacion' => $u->nombre, 'factor' => (string) $u->factor_conversion_base, 'precio_unitario' => $u->precio_venta] + $disponibilidad;
             if (count($resultado) === 30) {
                 break;
             }

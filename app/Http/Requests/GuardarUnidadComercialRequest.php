@@ -63,6 +63,7 @@ class GuardarUnidadComercialRequest extends FormRequest
         }
 
         return $rules + [
+            'calcular_precios' => ['sometimes', 'boolean'],
             'estado' => ['required', Rule::in([UnidadComercial::ACTIVE_STATUS, UnidadComercial::INACTIVE_STATUS])],
             'habilitada_compra' => ['required', 'boolean'],
             'habilitada_venta' => ['required', 'boolean'],

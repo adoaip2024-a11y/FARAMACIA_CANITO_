@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { productFormSnapshot, protectProductForm } from '../../resources/js/product-form.js';
+import { initializePackPrices, productFormSnapshot, protectProductForm } from '../../resources/js/product-form.js';
 
 const originalFormData = globalThis.FormData;
 globalThis.FormData = class {
@@ -123,4 +123,21 @@ test('input restored after server validation failure starts as an unsaved draft'
     const f = fixture({ unsaved: true });
     assert.equal(f.form.dataset.dirty, 'true');
     assert.equal(f.window.emit('beforeunload').defaultPrevented, true);
+});
+
+test('el precio por unidad muestra el importe de una tira y una caja antes de guardar', () => {
+    const price = new Surface();
+    price.value = '2';
+    const outputs = ['5', '10'].map((factor) => ({ dataset: { priceFactor: factor } }));
+    initializePackPrices({
+        querySelector: () => ({ querySelectorAll: () => outputs }),
+        elements: { namedItem: () => price },
+    });
+    assert.deepEqual(outputs.map((output) => output.textContent), ['Bs 10.00', 'Bs 20.00']);
+    price.value = '0.3333';
+    price.emit('input');
+    assert.deepEqual(outputs.map((output) => output.textContent), ['Bs 1.6665', 'Bs 3.333']);
+    price.value = '';
+    price.emit('input');
+    assert.equal(outputs[0].textContent, 'Escribe el precio por unidad');
 });

@@ -127,15 +127,7 @@ class InventarioFifoService
     /** @param list<int|string> $permitidas */
     public function aperturasNecesarias(Producto $producto, UnidadComercial $destino, mixed $cantidad, array $permitidas): array
     {
-        $unidades = [];
-        foreach ($producto->unidadesComerciales as $u) {
-            $unidades[(string) $u->getKey()] = ['factor' => (string) $u->factor_conversion_base, 'destino' => $u->id_unidad_fraccionamiento === null ? null : (string) $u->id_unidad_fraccionamiento];
-        }
-        $lotes = [];
-        foreach ($this->lotesVigentes($producto) as $lote) {
-            $lotes[] = ['id_lote' => (string) $lote->getKey(), 'fecha_fifo' => $lote->fecha_ingreso_fifo,
-                'fecha_vencimiento' => $lote->fecha_vencimiento?->toDateString(), 'cantidades' => $lote->existenciasPresentacion->pluck('cantidad', 'id_unidad_comercial')->all()];
-        }
+        [$unidades, $lotes] = $this->escenarioVenta($producto);
 
         return $this->planificarAperturas($lotes, $unidades, (string) $destino->getKey(), $cantidad, $permitidas);
     }
@@ -150,13 +142,56 @@ class InventarioFifoService
         return $this->simular($lotes, $unidades, $destino, $cantidad, $permitidas)['aperturas'];
     }
 
-    public function simular(array $lotes, array $unidades, string $destino, mixed $cantidad, array $permitidas): array
+    /** @return array{stock_directo: string, stock_vendible: string, requiere_apertura: bool} */
+    public function disponibilidadVenta(Producto $producto, UnidadComercial $unidad, array $permitidas): array
     {
-        $pendiente = $this->conversiones->cantidadMovimiento($cantidad);
+        [$unidades, $lotes] = $this->escenarioVenta($producto);
+        $destino = (string) $unidad->getKey();
+        $caminos = $this->caminosDeApertura($unidades, $destino, $permitidas);
+        $directo = BigInteger::zero();
+        $total = BigInteger::zero();
+        $requiereApertura = false;
+        foreach ($this->ordenar($lotes, 'FEFO') as $lote) {
+            $cantidad = $this->cantidadConvertible($lote['cantidades'], $caminos, $unidades, $destino);
+            if ($cantidad === '0') {
+                continue;
+            }
+            if ($lote['fecha_fifo'] === null) {
+                break;
+            }
+            $listas = (string) ($lote['cantidades'][$destino] ?? '0');
+            if ($total->isZero()) {
+                $requiereApertura = $listas === '0';
+            }
+            $directo = $directo->plus($listas);
+            $total = $total->plus($cantidad);
+        }
+
+        return ['stock_directo' => (string) $directo, 'stock_vendible' => (string) $total, 'requiere_apertura' => $requiereApertura];
+    }
+
+    private function escenarioVenta(Producto $producto): array
+    {
+        $unidades = [];
+        foreach ($producto->unidadesComerciales as $u) {
+            $unidades[(string) $u->getKey()] = ['factor' => (string) $u->factor_conversion_base, 'destino' => $u->id_unidad_fraccionamiento === null ? null : (string) $u->id_unidad_fraccionamiento];
+        }
+        $lotes = [];
+        foreach ($this->lotesVigentes($producto) as $lote) {
+            $lotes[] = ['id_lote' => (string) $lote->getKey(), 'fecha_fifo' => $lote->fecha_ingreso_fifo,
+                'fecha_vencimiento' => $lote->fecha_vencimiento?->toDateString(), 'cantidades' => $lote->existenciasPresentacion->pluck('cantidad', 'id_unidad_comercial')->all()];
+        }
+
+        return [$unidades, $lotes];
+    }
+
+    private function caminosDeApertura(array $unidades, string $destino, array $permitidas): array
+    {
         if (! isset($unidades[$destino])) {
             throw ValidationException::withMessages(['presentacion' => 'Presentación de destino inexistente.']);
         }
         $caminos = [$destino => []];
+        $permitidas = array_map('strval', $permitidas);
         foreach ($unidades as $id => $unidad) {
             $camino = [];
             $cursor = (string) $id;
@@ -166,7 +201,7 @@ class InventarioFifoService
                     throw ValidationException::withMessages(['conversion' => 'Cadena de fraccionamiento inválida.']);
                 }
                 $visitados[$cursor] = true;
-                if ($unidades[$cursor]['destino'] === null || ! in_array($cursor, array_map('strval', $permitidas), true)) {
+                if ($unidades[$cursor]['destino'] === null || ! in_array($cursor, $permitidas, true)) {
                     break;
                 }
                 $camino[] = $cursor;
@@ -177,16 +212,31 @@ class InventarioFifoService
             }
         }
         uasort($caminos, static fn (array $a, array $b): int => count($a) <=> count($b) ?: strcmp(implode(':', $a), implode(':', $b)));
+
+        return $caminos;
+    }
+
+    private function cantidadConvertible(array $saldos, array $caminos, array $unidades, string $destino): string
+    {
+        $convertibles = '0';
+        foreach ($caminos as $id => $camino) {
+            $ratio = $this->conversiones->unidadesDestino($unidades[$id]['factor'], $unidades[$destino]['factor']);
+            $convertibles = $this->conversiones->sumar($convertibles, $this->conversiones->cantidadBase($saldos[$id] ?? '0', $ratio));
+        }
+
+        return $convertibles;
+    }
+
+    public function simular(array $lotes, array $unidades, string $destino, mixed $cantidad, array $permitidas): array
+    {
+        $pendiente = $this->conversiones->cantidadMovimiento($cantidad);
+        $caminos = $this->caminosDeApertura($unidades, $destino, $permitidas);
         $acciones = [];
         $asignaciones = [];
         $lotes = $this->ordenar($lotes, 'FEFO');
         foreach ($lotes as &$lote) {
             $saldos = $lote['cantidades'];
-            $convertibles = '0';
-            foreach ($caminos as $id => $camino) {
-                $ratio = $this->conversiones->unidadesDestino($unidades[$id]['factor'], $unidades[$destino]['factor']);
-                $convertibles = $this->conversiones->sumar($convertibles, $this->conversiones->cantidadBase($saldos[$id] ?? '0', $ratio));
-            }
+            $convertibles = $this->cantidadConvertible($saldos, $caminos, $unidades, $destino);
             if ($convertibles === '0') {
                 continue;
             }
@@ -237,15 +287,7 @@ class InventarioFifoService
      */
     public function planificarVenta(Producto $producto, array $detalles, array $permitidas): array
     {
-        $unidades = [];
-        foreach ($producto->unidadesComerciales as $u) {
-            $unidades[(string) $u->getKey()] = ['factor' => (string) $u->factor_conversion_base, 'destino' => $u->id_unidad_fraccionamiento === null ? null : (string) $u->id_unidad_fraccionamiento];
-        }
-        $lotes = [];
-        foreach ($this->lotesVigentes($producto) as $lote) {
-            $lotes[] = ['id_lote' => (string) $lote->getKey(), 'fecha_fifo' => $lote->fecha_ingreso_fifo,
-                'fecha_vencimiento' => $lote->fecha_vencimiento?->toDateString(), 'cantidades' => $lote->existenciasPresentacion->pluck('cantidad', 'id_unidad_comercial')->all()];
-        }
+        [$unidades, $lotes] = $this->escenarioVenta($producto);
         $aperturas = [];
         $asignaciones = [];
         foreach ($detalles as $detalle) {

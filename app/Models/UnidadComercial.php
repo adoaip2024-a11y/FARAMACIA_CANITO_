@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\BusquedaLiteral;
 use Database\Factories\UnidadComercialFactory;
 use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -94,6 +96,29 @@ class UnidadComercial extends Model
     }
 
     /** @return BelongsTo<Producto, $this> */
+    /** @param Builder<UnidadComercial> $query */
+    public function scopeCoincideConBusqueda(Builder $query, string $buscar): void
+    {
+        $buscar = trim($buscar);
+        if ($buscar === '') {
+            return;
+        }
+
+        $palabras = preg_split('/\s+/u', $buscar, -1, PREG_SPLIT_NO_EMPTY) ?: [$buscar];
+        $query->where(static function (Builder $presentacion) use ($buscar, $palabras): void {
+            $presentacion->where('cod_barra', $buscar)->orWhere(static function (Builder $texto) use ($palabras): void {
+                foreach ($palabras as $palabra) {
+                    $patron = BusquedaLiteral::patron($palabra);
+                    $texto->where(static fn (Builder $opcion): Builder => $opcion
+                        ->whereRaw("unidad_comercial.nombre LIKE ? ESCAPE '!'", [$patron])
+                        ->orWhereHas('producto', static fn (Builder $producto): Builder => $producto
+                            ->whereRaw("producto.nombre LIKE ? ESCAPE '!'", [$patron])
+                            ->orWhereRaw("producto.concentracion LIKE ? ESCAPE '!'", [$patron])));
+                }
+            });
+        });
+    }
+
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class, 'id_producto', 'id_producto');

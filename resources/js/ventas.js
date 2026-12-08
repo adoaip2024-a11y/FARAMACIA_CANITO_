@@ -1,5 +1,5 @@
 import { moneyUnits, formatMoney, displayMoney, quantity, previewTotal } from './compras.js';
-import { searchableSelect } from './combobox.js';
+import { initializePresentationPicker, searchableSelect } from './combobox.js';
 
 const CLIENT_CHANNEL = 'canito-clientes';
 
@@ -88,36 +88,31 @@ export function initializeSaleForm(form) {
             const hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.name = 'detalles[' + sequence + '][' + field + ']'; hidden.value = value; panel.append(hidden);
         }
         const fields = document.createElement('div'); fields.className = 'catalog-form-grid';
-        const amountLabel = document.createElement('label'); amountLabel.className = 'catalog-field'; amountLabel.textContent = 'Cantidad de presentaciones *';
+        if (unit.stock_vendible !== undefined) {
+            const availability = document.createElement('p');
+            availability.className = 'catalog-form-help';
+            availability.textContent = 'Disponibles para vender como ' + unit.presentacion + ': ' + unit.stock_vendible + '. '
+                + (unit.stock_vendible !== unit.stock_directo ? 'Ya en esta presentación: ' + unit.stock_directo + '. Al confirmar, se abrirán solo los empaques necesarios.' : '');
+            panel.append(availability);
+        }
+        const amountLabel = document.createElement('label'); amountLabel.className = 'catalog-field'; amountLabel.textContent = 'Cantidad que vendes (' + unit.presentacion + ') *';
         const amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'numeric'; amount.required = true; amount.pattern = '[1-9][0-9]*'; amount.maxLength = 19;
         amount.value = initial.cantidad ?? '1'; amount.name = 'detalles[' + sequence + '][cantidad]'; amount.addEventListener('input', update); amountLabel.append(amount); fields.append(amountLabel);
-        const priceLabel = document.createElement('p'); priceLabel.textContent = 'Precio por presentación Bs: ' + displayMoney(unit.precio_unitario); fields.append(priceLabel);
+        const priceLabel = document.createElement('p'); priceLabel.textContent = 'Precio de 1 ' + unit.presentacion + ' (Bs): ' + displayMoney(unit.precio_unitario); fields.append(priceLabel);
         const label = document.createElement('p'); label.textContent = 'Subtotal Bs: '; const subtotal = document.createElement('output'); label.append(subtotal); fields.append(label); panel.append(fields);
         const row = { id: String(unit.id), price: unit.precio_unitario, amount, subtotal }; rows.push(row); sequence += 1;
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'catalog-back'; remove.textContent = 'Quitar presentación';
         remove.addEventListener('click', () => { rows.splice(rows.indexOf(row), 1); panel.remove(); update(); change(); }); panel.append(remove); container.append(panel);
         update(); if (dirty) { change(); amount.focus(); }
     };
-    const search = async (urlBase, searchValue, results, statusElement, render) => {
-        results.replaceChildren(); statusElement.textContent = 'Buscando...';
-        try {
-            const url = new URL(urlBase, window.location.origin); url.searchParams.set('buscar', searchValue);
-            const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-            if (!response.ok) { throw new Error('Consulta no disponible'); }
-            const payload = await response.json(); payload.data.forEach(render);
-            statusElement.textContent = payload.data.length ? payload.data.length + ' resultados (máximo 30).' : 'Sin resultados disponibles con estos criterios.';
-        } catch { statusElement.textContent = 'No se pudo consultar. Revisa la sesión e inténtalo nuevamente.'; }
-    };
-    const buttonResult = (results, label, action) => {
-        const item = document.createElement('li'); const button = document.createElement('button'); button.type = 'button'; button.className = 'catalog-link'; button.textContent = label;
-        button.addEventListener('click', action); item.append(button); results.append(item);
-    };
-    const results = form.querySelector('[data-sale-results]');
-    form.querySelector('[data-sale-search-button]').addEventListener('click', () => search(form.dataset.searchUrl, form.querySelector('[data-sale-search]').value, results, status, (unit) => {
-        buttonResult(results, unit.nombre + ' · ' + unit.presentacion + ' · Bs ' + displayMoney(unit.precio_unitario) + ' · stock directo ' + unit.stock_directo + (unit.requiere_apertura ? ' · puede requerir apertura' : ''), () => add(unit));
-    }));
+    initializePresentationPicker(form.querySelector('[data-sale-search]'), {
+        url: form.dataset.searchUrl,
+        label: (unit) => unit.nombre + ' · ' + unit.presentacion + ' · Bs ' + displayMoney(unit.precio_unitario)
+            + ' · hasta ' + unit.stock_vendible + ' para vender' + (unit.stock_vendible !== unit.stock_directo ? ' (incluye empaques por abrir)' : ''),
+        emptyText: 'No hay presentaciones habilitadas con precio y existencias para vender.',
+        onSelect: (unit) => add(unit),
+    });
     initializeClientPicker(form, change);
-    form.querySelector('[data-sale-search]').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); form.querySelector('[data-sale-search-button]').click(); } });
     split.addEventListener('change', updatePayments);
     lines.forEach((line) => { line.method.addEventListener('change', updatePayments); line.amount.addEventListener('input', updatePayments); });
     completeRemainder.addEventListener('click', () => {

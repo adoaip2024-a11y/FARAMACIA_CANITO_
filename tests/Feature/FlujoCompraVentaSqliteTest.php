@@ -9,6 +9,7 @@ use App\Services\PoliticaPresentacionAlmacenService;
 use App\Services\PoliticaPresentacionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\EsquemaCanitoSqlite;
 use Tests\TestCase;
 
@@ -111,6 +112,120 @@ class FlujoCompraVentaSqliteTest extends TestCase
         ]])->assertRedirect(route('ventas.show', $venta->id_venta));
         $this->assertSame(1, DB::table('venta')->count(), 'Reintentar el mismo comprobante no repite la venta.');
         $this->assertInventarioCuadra(17);
+    }
+
+    #[TestWith(['caja'])]
+    #[TestWith(['caja_blister'])]
+    public function test_el_alta_crea_el_empaque_inactivo_y_con_sus_destinos(string $tipo): void
+    {
+        $original = Producto::query()->findOrFail($this->producto);
+        $empaque = $tipo === 'caja'
+            ? ['tipo' => $tipo, 'unidades_por_caja' => '12']
+            : ['tipo' => $tipo, 'blisteres_por_caja' => '3', 'unidades_por_blister' => '10'];
+        $this->actingAs($this->administrador);
+        $respuesta = $this->post('/catalogo/productos', [
+            'nombre' => 'Producto con empaque', 'concentracion' => '500 mg', 'contenido' => 'Contenido de prueba',
+            'id_categoria' => $original->id_categoria, 'id_forma_farmaceutica' => $original->id_forma_farmaceutica,
+            'id_medida' => $original->id_medida, 'stock_minimo' => '3', 'estado' => 'ACTIVO', 'requiere_vencimiento' => '1',
+            'base' => ['nombre' => $tipo === 'caja' ? 'Frasco' : 'Tableta', 'sigla' => 'UN'],
+            'empaque' => $empaque,
+        ])->assertSessionHasNoErrors();
+
+        $producto = Producto::query()->where('nombre', 'Producto con empaque')->sole();
+        $respuesta->assertRedirect(route('catalogo.productos.show', $producto));
+        $unidades = $producto->unidadesComerciales()->orderBy('factor_conversion_base')->get()->all();
+        $this->assertSame($tipo === 'caja' ? ['1', '12'] : ['1', '10', '30'], array_map(
+            static fn (UnidadComercial $unidad): string => (string) $unidad->factor_conversion_base,
+            $unidades,
+        ));
+        foreach (array_slice($unidades, 1) as $index => $unidad) {
+            $this->assertSame((string) $unidades[$index]->getKey(), (string) $unidad->id_unidad_fraccionamiento);
+            $this->assertSame('INACTIVO', $unidad->estado);
+            $this->assertFalse($unidad->habilitada_compra);
+            $this->assertFalse($unidad->habilitada_venta);
+        }
+        $this->getJson(route('compras.presentaciones', ['buscar' => 'Producto con empaque']))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[TestWith([30, 10, '2', 2])]
+    #[TestWith([10, 5, '0', 2])]
+    public function test_la_ficha_muestra_cajas_blisteres_y_tabletas_que_quedan_tras_fraccionar(int $porCaja, int $porBlister, string $blisteresRestantes, int $aperturas): void
+    {
+        $blister = DB::table('unidad_comercial')->insertGetId([
+            'nombre' => 'Blíster x '.$porBlister, 'sigla' => 'BL', 'estado' => 'ACTIVO', 'factor_conversion_base' => $porBlister,
+            'precio_venta' => '15.0000', 'habilitada_compra' => 0, 'habilitada_venta' => 1,
+            'id_producto' => $this->producto, 'es_unidad_base' => 0, 'id_unidad_fraccionamiento' => $this->tableta,
+        ]);
+        DB::table('unidad_comercial')->where('id_unidad_comercial', $this->caja)->update([
+            'nombre' => 'Caja x '.$porCaja, 'factor_conversion_base' => $porCaja,
+            'precio_venta' => '42.0000', 'id_unidad_fraccionamiento' => $blister,
+        ]);
+        $this->aprobarPresentaciones([
+            $this->caja => ['compra', 'venta'],
+            $blister => ['venta'],
+            $this->tableta => ['venta'],
+        ]);
+        $this->actingAs($this->administrador);
+
+        $urlPrecio = route('catalogo.unidades.update', ['producto' => $this->producto, 'unidad' => $this->tableta]);
+        $datosBase = ['nombre' => 'Tableta', 'sigla' => 'TAB', 'factor_conversion_base' => '1', 'estado' => 'ACTIVO',
+            'habilitada_compra' => '0', 'habilitada_venta' => '1', 'precio_venta' => '2'];
+        $this->get(route('catalogo.unidades.edit', [$this->producto, $this->tableta]))->assertOk()->assertSee('Calcular y guardar');
+        $this->patch($urlPrecio, $datosBase)->assertSessionHasNoErrors();
+        $this->assertSame('42.0000', UnidadComercial::findOrFail($this->caja)->precio_venta);
+        $this->patch($urlPrecio, ['calcular_precios' => '1', 'precio_venta' => '99999999999999'] + $datosBase)
+            ->assertSessionHasErrors('precio_venta');
+        $this->assertSame('15.0000', UnidadComercial::findOrFail($blister)->precio_venta);
+        $this->patch($urlPrecio, ['calcular_precios' => '1'] + $datosBase)->assertSessionHasNoErrors();
+        $this->assertSame(($porBlister * 2).'.0000', UnidadComercial::findOrFail($blister)->precio_venta);
+        $this->assertSame(($porCaja * 2).'.0000', UnidadComercial::findOrFail($this->caja)->precio_venta);
+
+        $respuesta = $this->post('/compras', [
+            'fecha' => '2026-12-01', 'id_proveedor' => (string) $this->proveedor, 'nro_documento' => 'F-PRESENTACIONES',
+            'detalles' => [['id_unidad_comercial' => (string) $this->caja, 'cantidad' => '2', 'costo_unitario' => '30.00']],
+        ]);
+        $compra = DB::table('compra')->sole();
+        $detalle = DB::table('detalle_compra')->sole();
+        $respuesta->assertRedirect(route('compras.show', $compra->id_compra))->assertSessionHasNoErrors();
+
+        $this->post(route('compras.recepcion.store', $compra->id_compra), [
+            'detalles' => [['id_detalle_compra' => (string) $detalle->id_detalle_compra, 'lotes' => [[
+                'codigo_lote' => 'L-CAJAS', 'fecha_fabricacion' => null, 'fecha_vencimiento' => '2035-06-30',
+                'id_posicion' => (string) $this->posicion, 'cantidad' => '2',
+            ]]]],
+        ])->assertRedirect(route('compras.show', $compra->id_compra))->assertSessionHasNoErrors();
+
+        $this->getJson(route('compras.presentaciones'))->assertOk()->assertJsonPath('data.0.id', (string) $this->caja);
+        $this->getJson(route('compras.presentaciones', ['buscar' => 'caja paracet']))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $this->caja);
+        $lista = $this->getJson(route('ventas.presentaciones'))->assertOk()->assertJsonCount(3, 'data')->json('data');
+        $ofertas = collect($lista)->keyBy('id');
+        $this->assertSame((string) (2 * $porCaja), $ofertas[$this->tableta]['stock_vendible']);
+        $this->assertSame('0', $ofertas[$this->tableta]['stock_directo']);
+        $this->assertSame((string) intdiv(2 * $porCaja, $porBlister), $ofertas[$blister]['stock_vendible']);
+        $this->assertSame('2', $ofertas[$this->caja]['stock_vendible']);
+        $this->assertSame('2', $ofertas[$this->caja]['stock_directo']);
+        $this->getJson(route('ventas.presentaciones', ['buscar' => 'Paracet Blís']))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $blister);
+        $this->getJson(route('ventas.presentaciones', ['buscar' => '%']))->assertOk()->assertJsonCount(0, 'data');
+        $respuesta = $this->post('/ventas', [
+            'nro_comprobante' => 'V-PRESENTACIONES', 'id_cliente' => '',
+            'detalles' => [['id_unidad_comercial' => (string) $this->tableta, 'cantidad' => '7', 'precio_esperado' => '2.0000']],
+            'pagos' => [['medio' => 'EFECTIVO', 'monto' => '14.00', 'referencia_pago' => null]],
+        ]);
+        $venta = DB::table('venta')->sole();
+        $respuesta->assertRedirect(route('ventas.show', $venta->id_venta))->assertSessionHasNoErrors();
+
+        $this->assertSame($aperturas, DB::table('movimiento_presentacion')->where('tipo', 'APERTURA')->count());
+        $this->assertInventarioCuadra(2 * $porCaja - 7);
+        $this->assertSame('14.0000', $venta->monto_total);
+        $this->getJson(route('ventas.presentaciones', ['buscar' => 'Tableta']))->assertOk()
+            ->assertJsonPath('data.0.stock_vendible', (string) (2 * $porCaja - 7))->assertJsonPath('data.0.stock_directo', '3');
+        $this->get(route('catalogo.productos.show', $this->producto))->assertOk()
+            ->assertSee('Existencia física')->assertSee('Caja x '.$porCaja)->assertSee('Blíster x '.$porBlister)
+            ->assertViewHas('existencias', fn (array $existencias): bool => [
+                $existencias[$this->caja]['cantidad'], $existencias[$blister]['cantidad'], $existencias[$this->tableta]['cantidad'],
+            ] === ['1', $blisteresRestantes, '3']);
     }
 
     public function test_una_venta_sin_stock_suficiente_no_deja_registros_parciales(): void

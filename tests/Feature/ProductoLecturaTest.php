@@ -249,6 +249,7 @@ class ProductoLecturaTest extends TestCase
         $product->setRelation('formaFarmaceutica', (new FormaFarmaceutica)->newFromBuilder(['id_forma_farmaceutica' => 4, 'nombre' => 'tableta']));
         $product->setRelation('medida', (new Umedida)->newFromBuilder(['id_medida' => 5, 'nombre' => 'miligramo', 'sigla' => 'mg']));
         $product->setRelation('unidadBase', $units->first())->setRelation('unidadesComerciales', $units);
+        $product->setRelation('lotes', new Collection);
 
         return $product;
     }

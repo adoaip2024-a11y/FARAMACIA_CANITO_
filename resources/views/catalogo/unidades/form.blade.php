@@ -26,7 +26,23 @@
                             <div class="catalog-field"><label for="{{ $campo }}">{{ $etiqueta }} *</label><input id="{{ $campo }}" name="{{ $campo }}" type="text" required maxlength="255" value="{{ $valor($campo, $unidad?->{$campo}) }}" @error($campo) aria-invalid="true" aria-describedby="error-{{ $campo }}" @enderror>@error($campo)<p class="field-error" id="error-{{ $campo }}">{{ $message }}</p>@enderror</div>
                         @endforeach
                         <div class="catalog-field"><label for="cod_barra">Código de barras <span class="catalog-optional">Opcional</span></label><input id="cod_barra" name="cod_barra" type="text" maxlength="255" autocomplete="off" value="{{ $valor('cod_barra', $unidad?->cod_barra) }}" @error('cod_barra') aria-invalid="true" @enderror><p class="catalog-form-help">Identifica esta presentación; conserva sus ceros iniciales.</p>@error('cod_barra')<p class="field-error">{{ $message }}</p>@enderror</div>
-                        <div class="catalog-field"><label for="precio_venta">Precio de venta <span class="catalog-optional">Opcional mientras no esté habilitada la venta</span></label><input id="precio_venta" name="precio_venta" type="text" inputmode="decimal" value="{{ $valor('precio_venta', \App\Support\Importe::mostrar($unidad?->precio_venta)) }}" @error('precio_venta') aria-invalid="true" @enderror>@error('precio_venta')<p class="field-error">{{ $message }}</p>@enderror</div>
+                        <div class="catalog-field"><label for="precio_venta">Precio de venta de {{ $esBase ? '1 '.$base->nombre : ($unidad ? '1 '.$unidad->nombre : 'una presentación completa') }} (Bs) <span class="catalog-optional">Opcional mientras no esté habilitada la venta</span></label><input id="precio_venta" name="precio_venta" type="text" inputmode="decimal" value="{{ $valor('precio_venta', \App\Support\Importe::mostrar($unidad?->precio_venta)) }}" @error('precio_venta') aria-invalid="true" @enderror><p class="catalog-form-help">{{ $esBase ? 'Escribe cuánto cobras por una sola unidad. Abajo puedes calcular los precios de las demás presentaciones.' : 'Escribe lo que paga el cliente por la presentación completa. Por ejemplo, una tira de 5 a Bs 2 por pieza cuesta Bs 10.' }}</p>@error('precio_venta')<p class="field-error">{{ $message }}</p>@enderror</div>
+                        @if($esBase && $producto->unidadesComerciales->count() > 1)
+                            <div class="catalog-field catalog-form-full" id="precios" data-pack-prices>
+                                <input type="hidden" name="calcular_precios" value="0">
+                                <label class="catalog-check" for="calcular_precios"><input type="checkbox" id="calcular_precios" name="calcular_precios" value="1" @checked((string) $valor('calcular_precios', (int) $producto->unidadesComerciales->every(fn ($u) => $u->precio_venta === null)) === '1')>Calcular y guardar todos los precios a partir del precio por unidad ({{ $base->nombre }})</label>
+                                <p class="catalog-form-help">Al marcar esta opción y guardar, se reemplazará el precio de cada presentación de este producto. Revisa los importes antes de guardar.</p>
+                                <ul aria-live="polite">
+                                    @foreach($producto->unidadesComerciales as $presentacion)
+                                        @unless($presentacion->es_unidad_base)
+                                            <li>{{ $presentacion->nombre }} ({{ $presentacion->factor_conversion_base }} × precio por unidad) · Precio actual: {{ $presentacion->precio_venta === null ? 'Sin precio' : 'Bs '.\App\Support\Importe::mostrar($presentacion->precio_venta) }} · Calculado: <output data-price-factor="{{ $presentacion->factor_conversion_base }}">—</output></li>
+                                        @endunless
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @elseif(! $esBase && $base->exists)
+                            <div class="catalog-field catalog-form-full"><a class="catalog-field-link" href="{{ route('catalogo.unidades.edit', ['producto' => $producto, 'unidad' => $base]).'#precios' }}">Calcular los precios desde la unidad base</a></div>
+                        @endif
                         <div class="catalog-field catalog-form-full"><label for="descripcion">Descripción <span class="catalog-optional">Opcional</span></label><textarea id="descripcion" name="descripcion" rows="3" @error('descripcion') aria-invalid="true" @enderror>{{ $valor('descripcion', $unidad?->descripcion) }}</textarea>@error('descripcion')<p class="field-error">{{ $message }}</p>@enderror</div>
                     </div>
                 </section>
